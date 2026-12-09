@@ -76,7 +76,7 @@ class ExtensionsActivity : BaseActivity() {
     }
 
     private fun loadIcon(ext: WebExtension) {
-        val icon = ext.metaData.icon ?: return
+        val icon = ext.metaData.icon
         icon.getBitmap(Ui.dp(this, 26f)).accept({ bmp ->
             if (bmp != null && !isFinishing) {
                 icons[ext.id] = bmp
@@ -126,7 +126,7 @@ class ExtensionsActivity : BaseActivity() {
         }
         val info = buildString {
             meta.description?.takeIf { it.isNotBlank() }?.let { append(it.take(300)).append("\n\n") }
-            append("Version ").append(meta.version ?: "?")
+            append("Version ").append(meta.version)
             meta.creatorName?.let { append("\nvon ").append(it) }
             if (builtIn) append("\nFest eingebaut (nur deaktivierbar).")
         }

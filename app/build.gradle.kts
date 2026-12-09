@@ -77,7 +77,12 @@ val geckoVersion = libs.versions.geckoview.get()
 
 android {
     namespace = "de.wearinternet.browser"
-    compileSdk = 37
+    // GeckoView 162 verlangt mindestens Android-API 37.2 zum Kompilieren.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "de.wearinternet.browser"
