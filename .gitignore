@@ -1,0 +1,26 @@
+# Gradle / Android Studio
+.gradle/
+build/
+/app/build/
+local.properties
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+!.idea/codeStyles/
+
+# Signatur – NIEMALS einchecken
+keystore.properties
+*.jks
+*.keystore
+
+# Build-Ergebnisse
+*.apk
+*.aab
+dist/
+
+# System
+.DS_Store
+Thumbs.db

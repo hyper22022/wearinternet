@@ -1,0 +1,17 @@
+[versions]
+# Android Gradle Plugin 9.x bringt Kotlin bereits eingebaut mit (kein eigenes Kotlin-Plugin nötig).
+agp = "9.5.0"
+# GeckoView Release-Kanal (Firefox 162). Renovate hebt diese Version automatisch an.
+geckoview = "162.0.20261206191653"
+androidx-core = "1.17.0"
+androidx-activity = "1.11.0"
+androidx-recyclerview = "1.4.0"
+
+[libraries]
+geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
+androidx-activity = { module = "androidx.activity:activity-ktx", version.ref = "androidx-activity" }
+androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "androidx-recyclerview" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

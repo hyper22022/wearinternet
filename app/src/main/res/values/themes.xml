@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.WearInternet" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorBackground">@android:color/black</item>
+    </style>
+
+    <!-- Swipe-Lock: Wischen vom Rand schließt die Seite nicht (kollidiert sonst mit waagerechtem Scrollen).
+         Zurück geht über die untere Taste der Uhr oder den Menü-Knopf. -->
+    <style name="Theme.WearInternet.NoSwipe">
+        <item name="android:windowSwipeToDismiss">false</item>
+    </style>
+</resources>

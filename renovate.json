@@ -1,0 +1,29 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Berlin",
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "GeckoView: Sicherheits-Updates sofort; nach grünem CI automatisch mergen → Release-Workflow baut die neue APK",
+      "matchPackageNames": ["org.mozilla.geckoview:geckoview"],
+      "registryUrls": ["https://maven.mozilla.org/maven2/"],
+      "groupName": "GeckoView",
+      "schedule": ["at any time"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false
+    },
+    {
+      "description": "Restliche Abhängigkeiten gesammelt einmal pro Woche, ohne Auto-Merge",
+      "matchPackageNames": ["!org.mozilla.geckoview:geckoview"],
+      "groupName": "Sonstige Abhängigkeiten",
+      "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "GitHub Actions auf feste Commits pinnen (Lieferketten-Schutz)",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    }
+  ]
+}

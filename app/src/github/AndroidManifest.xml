@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nur in der GitHub-Variante: eingebauter Updater (in der Play-Variante kommen Updates über den Store). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <receiver
+            android:name="de.wearinternet.browser.update.InstallResultReceiver"
+            android:exported="false" />
+    </application>
+</manifest>
