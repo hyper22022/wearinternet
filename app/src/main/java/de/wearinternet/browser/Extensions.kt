@@ -268,7 +268,7 @@ object Extensions {
         session.open(rt)
         installed.values.forEach { ext ->
             session.webExtensionController.setTabDelegate(ext, object : WebExtension.SessionTabDelegate {
-                override fun onCloseTab(source: WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny>? {
+                override fun onCloseTab(source: WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> {
                     PageSessions.findId(session)?.let { PageSessions.requestClose(it) }
                     return GeckoResult.allow()
                 }
