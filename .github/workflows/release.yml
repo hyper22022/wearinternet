@@ -54,23 +54,37 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
+      # Secrets wie in deinen anderen Projekten: ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD.
+      # Optional: ANDROID_KEY_ALIAS (sonst wird der erste Alias im Keystore genommen) und
+      # ANDROID_KEY_PASSWORD (sonst = Keystore-Passwort, bei PKCS12-Keystores immer so).
       - name: Signaturschlüssel bereitstellen
         env:
-          KEYSTORE_BASE64: ${{ secrets.WI_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Secret WI_KEYSTORE_BASE64 fehlt (siehe README, Abschnitt Release-Signatur)."
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secrets ANDROID_KEYSTORE_BASE64 und ANDROID_KEYSTORE_PASSWORD fehlen in diesem Repo (Settings → Secrets and variables → Actions)."
             exit 1
           fi
           umask 077
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          if [ -z "$KEY_ALIAS" ]; then
+            KEY_ALIAS=$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD \
+              | sed -n 's/^Alias name: //p' | head -n1)
+          fi
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Kein Schlüssel im Keystore gefunden – Keystore oder Passwort prüfen."
+            exit 1
+          fi
+          echo "Signiere mit Alias: $KEY_ALIAS"
           echo "WI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "WI_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
 
       - name: Release-APKs bauen
         env:
-          WI_KEYSTORE_PASSWORD: ${{ secrets.WI_KEYSTORE_PASSWORD }}
-          WI_KEY_ALIAS: ${{ secrets.WI_KEY_ALIAS }}
-          WI_KEY_PASSWORD: ${{ secrets.WI_KEY_PASSWORD }}
+          WI_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WI_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           UPDATE_REPO: ${{ github.repository }}

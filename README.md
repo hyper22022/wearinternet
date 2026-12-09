@@ -74,14 +74,16 @@ keytool -genkeypair -v -keystore wearinternet-release.jks -alias wearinternet -k
 
 **Lokal**: `keystore.properties.example` nach `keystore.properties` kopieren und ausfüllen (wird nicht eingecheckt).
 
-**GitHub** (*Repository → Settings → Secrets and variables → Actions → New repository secret*):
+**GitHub** (*Repository → Settings → Secrets and variables → Actions → New repository secret*) – dieselben Namen wie in deinen anderen Projekten:
 
 | Secret | Inhalt |
 |---|---|
-| `WI_KEYSTORE_BASE64` | Keystore als Base64. PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("wearinternet-release.jks")) \| Set-Clipboard` |
-| `WI_KEYSTORE_PASSWORD` | Keystore-Passwort |
-| `WI_KEY_ALIAS` | `wearinternet` |
-| `WI_KEY_PASSWORD` | Schlüssel-Passwort |
+| `ANDROID_KEYSTORE_BASE64` | Keystore als Base64. PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("wearinternet-release.jks")) \| Set-Clipboard` |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore-Passwort |
+| `ANDROID_KEY_ALIAS` | optional – sonst wird der erste Alias im Keystore verwendet |
+| `ANDROID_KEY_PASSWORD` | optional – sonst gleich dem Keystore-Passwort |
+
+Repository-Secrets gelten nur für ihr eigenes Repo – sie müssen in `wearinternet` noch einmal angelegt werden.
 
 ## Automatische Updates
 
