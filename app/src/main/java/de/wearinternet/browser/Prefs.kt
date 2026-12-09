@@ -47,6 +47,8 @@ class Prefs(context: Context) {
     var desktopMode: Boolean get() = bool("desktop_mode", false); set(v) = setBool("desktop_mode", v)
     /** 0 = Gerät, sonst gewünschte Seitenbreite in CSS-Pixeln (wirkt nach Neustart). */
     var pageWidth: Int get() = int("page_width", 0); set(v) = setInt("page_width", v)
+    /** Rand um die Webseite auf runden Displays: 0 = aus, 1 = schmal, 2 = mittel, 3 = breit. */
+    var roundInset: Int get() = int("round_inset", 2); set(v) = setInt("round_inset", v)
     var webFonts: Boolean get() = bool("web_fonts", true); set(v) = setBool("web_fonts", v)
 
     // Bedienung

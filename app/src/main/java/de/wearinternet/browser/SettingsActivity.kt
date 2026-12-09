@@ -91,6 +91,13 @@ class SettingsActivity : BaseActivity() {
         list.addChip("Seitenbreite", (widths.firstOrNull { it.first == prefs.pageWidth }?.second ?: "Uhr") + " · Neustart") {
             choose("Seitenbreite", widths, prefs.pageWidth) { prefs.pageWidth = it; needsRestart() }
         }
+        val insets = listOf(0 to "Aus", 1 to "Schmal", 2 to "Mittel", 3 to "Breit")
+        list.addChip(
+            "Rand für runde Anzeige",
+            (insets.firstOrNull { it.first == prefs.roundInset }?.second ?: "Mittel") + " · Seite wird links/rechts nicht abgeschnitten",
+        ) {
+            choose("Rand für runde Anzeige", insets, prefs.roundInset) { prefs.roundInset = it }
+        }
         list.addToggle("Web-Schriftarten laden", "Aus = schneller, weniger Daten", prefs.webFonts) {
             prefs.webFonts = it; live()
         }

@@ -138,6 +138,7 @@ class ExtensionPageActivity : BaseActivity() {
         }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(geckoView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        Ui.applyWebInsets(geckoView, Prefs(this).roundInset)
         val close = Ui.roundButton(this, "✕", "Schließen") { finish() }.apply { alpha = 0.75f }
         root.addView(close, FrameLayout.LayoutParams(Ui.dp(this, 36f), Ui.dp(this, 36f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = Ui.dp(this@ExtensionPageActivity, 4f)

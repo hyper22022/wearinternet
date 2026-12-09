@@ -51,6 +51,28 @@ object Ui {
         view.setPadding(h, v, h, v)
     }
 
+    /**
+     * Rückt die Webseite auf runden Displays vom Rand ab, damit links und rechts nichts im Bogen verschwindet.
+     * Ein Rechteck passt nie ganz in einen Kreis – seitlich wird deshalb mehr Abstand genommen als oben/unten,
+     * weil man senkrecht ohnehin scrollt. Bei "mittel" (9 %) sind die Seitenränder auf ~60 % der Höhe ganz sichtbar.
+     */
+    fun applyWebInsets(view: View, level: Int) {
+        val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        val dm = view.resources.displayMetrics
+        val fraction = if (!isRound(view.context)) 0f else when (level) {
+            1 -> 0.05f
+            2 -> 0.09f
+            3 -> 0.13f
+            else -> 0f
+        }
+        val h = (dm.widthPixels * fraction).roundToInt()
+        val v = (dm.heightPixels * fraction * 0.5f).roundToInt()
+        if (lp.leftMargin != h || lp.rightMargin != h || lp.topMargin != v || lp.bottomMargin != v) {
+            lp.setMargins(h, v, h, v)
+            view.layoutParams = lp
+        }
+    }
+
     fun rounded(color: Int, radius: Float): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = radius

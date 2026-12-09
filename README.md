@@ -10,7 +10,7 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 | Scrollen | Frei in alle Richtungen per Touch; **Lünette/Drehkrone** scrollt senkrecht oder (umschaltbar) waagerecht, Tempo einstellbar |
 | Zoom | Zwei-Finger-Zoom und **Doppeltipp-Zoom**, auf **allen Seiten erzwungen** (wie „Zoom auf allen Websites“ in Firefox) |
 | Swipe-Lock | Wischen vom Rand schließt den Browser nicht (kollidiert sonst mit waagerechtem Scrollen). Zurück = untere Taste der Uhr oder Menüknopf lange drücken |
-| Ansicht | Desktop-Ansicht pro Seite, „Text vergrößern“ für Desktop-Seiten, Schriftgröße, optionale Seitenbreite (320/360/412 px), dunkle Seiten bevorzugt (OLED) |
+| Ansicht | Desktop-Ansicht pro Seite, „Text vergrößern“ für Desktop-Seiten, Schriftgröße, optionale Seitenbreite (320/360/412 px), Rand für die runde Anzeige (Seite wird links/rechts nicht abgeschnitten), dunkle Seiten bevorzugt (OLED) |
 | Erweiterungen | **uBlock Origin fest eingebaut**; weitere von Mozilla signierte Erweiterungen von addons.mozilla.org (Seite öffnen und „Zu Firefox hinzufügen“ tippen, oder Kurzname eingeben). Popups, Optionsseiten und Erweiterungs-Tabs werden angezeigt. Updates 1× täglich |
 | Links aus anderen Apps | App ist als Browser registriert (`http`/`https`), z. B. für **LinkDash**; auch als Standardbrowser wählbar |
 | Suche | DuckDuckGo Lite (Standard, sehr schnell), DuckDuckGo, Startpage, Brave, Ecosia, Qwant, Google, Bing; Eingabe per Tastatur oder Sprache |

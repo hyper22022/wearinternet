@@ -119,6 +119,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
 
         geckoView = GeckoView(this).apply { setAutofillEnabled(false) }
         root.addView(geckoView, FrameLayout.LayoutParams(match, match))
+        Ui.applyWebInsets(geckoView, prefs.roundInset)
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -179,6 +180,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
 
     override fun onResume() {
         super.onResume()
+        Ui.applyWebInsets(geckoView, prefs.roundInset) // falls in den Einstellungen geändert
         MainTab.session?.setFocused(true)
         Extensions.checkUpdates(force = false)
         Updater.checkInBackground(this, force = false) { if (menuVisible) buildMenu() }
