@@ -100,7 +100,7 @@ Repository-Secrets gelten nur für ihr eigenes Repo – sie müssen in `wearinte
 
 1. Repo mit GitHub Desktop veröffentlichen (*Publish repository*; privat ist möglich, dann funktioniert aber der Updater in der App nicht – er braucht öffentliche Releases).
 2. **Renovate** aktivieren: <https://github.com/apps/renovate> → für das Repo installieren. Renovate erstellt PRs für neue GeckoView-Versionen; GeckoView-Updates werden nach grünem CI automatisch gemergt.
-3. Jeder Merge, der `gradle/libs.versions.toml` ändert, startet den Workflow **Release**: signierte APKs + `update.json` landen als GitHub-Release. Manuell: *Actions → Release → Run workflow* oder ein Tag `v1.0.0` pushen.
+3. Jeder Merge, der `gradle/libs.versions.toml` ändert, startet den Workflow **Release**: signierte APKs + `update.json` landen als GitHub-Release. Manuell: *Actions → Release → Run workflow* (Versionsnummer eintragen, z. B. `1.1.0`), ein Tag `v1.1.0` pushen oder auf GitHub ein Release von Hand anlegen – der Workflow hängt die Dateien dann an dieses Release an. Ein Release, das schon Dateien hat, wird nie überschrieben.
 4. Die App (Variante `github`, Release-Build) prüft max. 1× täglich beim Start auf ein neues Release, lädt die passende APK, prüft **SHA-256, Paketname, Version und Signatur** und übergibt sie an den Android-Installer. Einmalig muss „Unbekannte Apps installieren“ erlaubt werden.
    - Klappt der Installationsdialog auf der Uhr nicht, zeigt die App nur „Update verfügbar“ – dann die APK aus dem Release per ADB installieren.
 5. **Alternative mit echten Auto-Updates:** Google Play, interner Testkanal (einmalig 25 $). Dafür die Datei `WearInternet-…-play.aab` aus dem Release hochladen (Variante `play`, ohne eigenen Updater).

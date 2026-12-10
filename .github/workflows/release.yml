@@ -64,15 +64,23 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
-      # Ein veröffentlichtes Release wird nie überschrieben: früh abbrechen statt nach dem Build.
+      # Ein Release mit Dateien wird nie überschrieben: früh abbrechen statt nach dem Build.
+      # Ein von Hand auf GitHub angelegtes Release ohne Dateien wird übernommen und befüllt.
       - name: Prüfen, ob es das Release schon gibt
+        id: existing
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $TAG gibt es schon. Bitte eine neue Versionsnummer nehmen."
-            exit 1
+          if assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets | length' 2>/dev/null); then
+            if [[ "$assets" != "0" ]]; then
+              echo "::error::Release $TAG hat schon Dateien. Bitte eine neue Versionsnummer nehmen."
+              exit 1
+            fi
+            echo "Leeres Release $TAG gefunden – es wird befüllt."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
           fi
 
       # Secrets wie in deinen anderen Projekten: ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD.
@@ -157,22 +165,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
+          RELEASE_EXISTS: ${{ steps.existing.outputs.release }}
         run: |
           GECKO=$(grep -E '^geckoview *=' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
           NOTES="WearInternet ${VERSION_NAME} · GeckoView ${GECKO}
 
           Für die Uhr die passende APK nehmen (meist arm64-v8a, ältere Uhren armeabi-v7a).
           Installation per ADB: adb install -r WearInternet-${VERSION_NAME}-arm64-v8a.apk"
-          # Manuell gestartet und das Tag gibt es schon ohne Release (z. B. nach einem
-          # fehlgeschlagenen Lauf): Tag auf den Commit setzen, der gerade gebaut wurde.
+          # Manuell gestartet und das Tag gibt es schon (z. B. nach einem fehlgeschlagenen
+          # Lauf): Tag auf den Commit setzen, der gerade gebaut wurde.
           if [[ "$GITHUB_REF" != refs/tags/* ]] && \
              gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" \
               -f sha="$GITHUB_SHA" -F force=true >/dev/null
             echo "Tag $TAG auf $GITHUB_SHA verschoben."
           fi
-          gh release create "$TAG" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "WearInternet ${VERSION_NAME}" \
-            --notes "$NOTES"
+          if [[ "$RELEASE_EXISTS" == "true" ]]; then
+            # Von Hand angelegtes Release: Titel und Text bleiben, die Hinweise kommen dazu.
+            OLD=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body)
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --notes "$(printf '%s\n\n%s' "$OLD" "$NOTES")"
+          else
+            gh release create "$TAG" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "WearInternet ${VERSION_NAME}" \
+              --notes "$NOTES"
+          fi
