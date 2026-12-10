@@ -187,6 +187,9 @@ object Extensions {
             defaultActions[ext.id]?.takeIf { it.enabled != false }?.let { ActionEntry(ext, it) }
         }
 
+    /** Symbolleisten-Aktion einer Erweiterung (öffnet z. B. ihr Popup mit [WebExtension.Action.click]). */
+    fun actionFor(id: String): WebExtension.Action? = defaultActions[id]?.takeIf { it.enabled != false }
+
     private val actionDelegate = object : WebExtension.ActionDelegate {
         override fun onBrowserAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
             if (session == null) {
@@ -195,17 +198,18 @@ object Extensions {
             }
         }
 
-        override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? {
-            val open = popupId
-            if (open != null && PageSessions.get(open) != null) {
-                PageSessions.requestClose(open)
-                return null
-            }
-            return GeckoResult.fromValue(openPage(extension.metaData.name, ExtensionPageActivity.KIND_POPUP, null))
-        }
+        // Auf der Uhr ist ein Popup immer bildschirmfüllend: Wer im Menü darauf tippt, sieht gerade
+        // keins. Deshalb immer ein frisches öffnen (ein evtl. liegen gebliebenes altes vorher schließen).
+        override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
+            GeckoResult.fromValue(openPopup(extension))
 
         override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
-            GeckoResult.fromValue(openPage(extension.metaData.name, ExtensionPageActivity.KIND_POPUP, null))
+            GeckoResult.fromValue(openPopup(extension))
+    }
+
+    private fun openPopup(extension: WebExtension): GeckoSession {
+        popupId?.let { PageSessions.requestClose(it) }
+        return openPage(extension, ExtensionPageActivity.KIND_POPUP, null)
     }
 
     private val tabDelegate = object : WebExtension.TabDelegate {
@@ -217,7 +221,7 @@ object Extensions {
                 MainTab.bringToFront(app)
                 return null
             }
-            return GeckoResult.fromValue(openPage(source.metaData.name, ExtensionPageActivity.KIND_TAB, null))
+            return GeckoResult.fromValue(openPage(source, ExtensionPageActivity.KIND_TAB, null))
         }
 
         override fun onOpenOptionsPage(source: WebExtension) {
@@ -231,29 +235,33 @@ object Extensions {
             Ui.toast(app, "Diese Erweiterung hat keine Einstellungen")
             return
         }
-        openPage(ext.metaData.name, ExtensionPageActivity.KIND_TAB, url)
+        openPage(ext, ExtensionPageActivity.KIND_TAB, url)
     }
 
     /** Erzeugt eine geöffnete Sitzung für eine Erweiterungsseite und zeigt sie an. */
-    private fun openPage(title: String?, kind: Int, loadUrl: String?): GeckoSession {
+    private fun openPage(ext: WebExtension, kind: Int, loadUrl: String?): GeckoSession {
         val rt = runtime ?: Gecko.runtime(app)
+        // Viele Popups sind fest für ~380 px Breite gebaut (z. B. Bitwarden) und wären auf der Uhr
+        // abgeschnitten. "Ganze Seite" lädt sie in Desktop-Breite – dann ist alles per Zoom erreichbar.
+        val wide = Prefs(app).extensionPageWide(ext.id)
         val session = GeckoSession(
             GeckoSessionSettings.Builder()
                 .usePrivateMode(false)
                 .useTrackingProtection(true)
                 .suspendMediaWhenInactive(true)
+                .viewportMode(if (wide) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
                 .build()
         )
         session.open(rt)
-        installed.values.forEach { ext ->
-            session.webExtensionController.setTabDelegate(ext, object : WebExtension.SessionTabDelegate {
+        installed.values.forEach { other ->
+            session.webExtensionController.setTabDelegate(other, object : WebExtension.SessionTabDelegate {
                 override fun onCloseTab(source: WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> {
                     PageSessions.findId(session)?.let { PageSessions.requestClose(it) }
                     return GeckoResult.allow()
                 }
             })
         }
-        val id = PageSessions.put(session, title ?: "Erweiterung", kind)
+        val id = PageSessions.put(session, ext.metaData.name ?: "Erweiterung", kind, ext.id)
         if (kind == ExtensionPageActivity.KIND_POPUP) popupId = id
         if (loadUrl != null) session.loadUri(loadUrl)
         val host: Context = ActivityTracker.current ?: app

@@ -86,7 +86,10 @@ class SettingsActivity : BaseActivity() {
         list.addChip("Schriftgröße", scales.firstOrNull { it.first == prefs.fontScale }?.second ?: "System") {
             choose("Schriftgröße", scales, prefs.fontScale) { prefs.fontScale = it; live() }
         }
-        list.addToggle("Desktop-Ansicht als Standard", "Gilt für neue Tabs", prefs.desktopMode) { prefs.desktopMode = it }
+        list.addToggle("Desktop-Ansicht", "Alle Seiten wie am PC laden, mit Zoom", prefs.desktopMode) {
+            prefs.desktopMode = it
+            MainTab.setDesktopMode(it)
+        }
         val widths = listOf(0 to "Uhr (Standard)", 320 to "320 px (kompakt)", 360 to "360 px (wie Handy)", 412 to "412 px (breit)")
         list.addChip("Seitenbreite", (widths.firstOrNull { it.first == prefs.pageWidth }?.second ?: "Uhr") + " · Neustart") {
             choose("Seitenbreite", widths, prefs.pageWidth) { prefs.pageWidth = it; needsRestart() }
@@ -116,6 +119,9 @@ class SettingsActivity : BaseActivity() {
         list.addToggle("Lünette scrollt waagerecht", null, prefs.rotaryHorizontal) { prefs.rotaryHorizontal = it }
         list.addToggle("Lünette: Kompatibilitätsmodus", "Nur einschalten, falls die Lünette die Seite nicht scrollt", prefs.rotaryCompat) {
             prefs.rotaryCompat = it
+        }
+        list.addToggle("Über den Rand schieben", "Am Seitenrand weiterwischen zeigt abgeschnittene Ecken (nicht bei „Ganz sichtbar“)", prefs.edgePan) {
+            prefs.edgePan = it
         }
         list.addToggle("Doppeltipp-Zoom", "Aus = Links auf Desktop-Seiten reagieren ~0,3 s schneller", prefs.doubleTapZoom) {
             prefs.doubleTapZoom = it; live()

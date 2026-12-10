@@ -4,17 +4,18 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.WebResponse
 
 /** Sitzungen für Erweiterungsseiten (Popups, Optionsseiten, von Erweiterungen geöffnete Tabs). */
 object PageSessions {
-    class Entry(val session: GeckoSession, val title: String, val kind: Int) {
+    class Entry(val session: GeckoSession, val title: String, val kind: Int, val extensionId: String) {
         var closeRequested: (() -> Unit)? = null
         var canGoBack = false
     }
@@ -22,9 +23,9 @@ object PageSessions {
     private val entries = HashMap<Int, Entry>()
     private var nextId = 1
 
-    fun put(session: GeckoSession, title: String, kind: Int): Int {
+    fun put(session: GeckoSession, title: String, kind: Int, extensionId: String): Int {
         val id = nextId++
-        entries[id] = Entry(session, title, kind)
+        entries[id] = Entry(session, title, kind, extensionId)
         return id
     }
 
@@ -62,7 +63,8 @@ class ExtensionPageActivity : BaseActivity() {
 
     private var pageId = 0
     private var entry: PageSessions.Entry? = null
-    private lateinit var geckoView: GeckoView
+    private lateinit var geckoView: PanGeckoView
+    private lateinit var edgePan: EdgePanLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,16 +131,34 @@ class ExtensionPageActivity : BaseActivity() {
             }
         })
 
-        geckoView = GeckoView(this).apply {
+        geckoView = PanGeckoView(this).apply {
             setAutofillEnabled(false)
             setSession(session)
             coverUntilFirstPaint(Color.BLACK)
         }
+        val prefs = Prefs(this)
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        root.addView(geckoView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        Ui.applyWebInsets(geckoView, Prefs(this).roundInset)
-        val close = Ui.roundButton(this, "✕", "Schließen") { finish() }.apply { alpha = 0.75f }
-        root.addView(close, FrameLayout.LayoutParams(Ui.dp(this, 36f), Ui.dp(this, 36f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+        edgePan = EdgePanLayout(this).apply {
+            attach(geckoView)
+            panEnabled = prefs.edgePan && prefs.roundInset != Ui.INSET_FULLY_VISIBLE
+        }
+        root.addView(edgePan, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        Ui.applyWebInsets(geckoView, prefs.roundInset)
+
+        // Unten: "Ganze Seite" (für Popups mit fester Breite, z. B. Bitwarden) und Schließen.
+        val wide = Ui.roundButton(this, "⤢", "Ganze Seite / angepasst") { toggleWide() }
+        val close = Ui.roundButton(this, "✕", "Schließen") { finish() }
+        val size = Ui.dp(this, 34f)
+        listOf(wide, close).forEach {
+            it.alpha = 0.75f
+            it.textSize = 15f
+            it.layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                marginStart = Ui.dp(this@ExtensionPageActivity, 3f)
+                marginEnd = Ui.dp(this@ExtensionPageActivity, 3f)
+            }
+        }
+        val buttons = Ui.row(this, wide, close)
+        root.addView(buttons, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = Ui.dp(this@ExtensionPageActivity, 4f)
         })
         setContentView(root)
@@ -149,6 +169,20 @@ class ExtensionPageActivity : BaseActivity() {
                 if (current != null && current.canGoBack) current.session.goBack() else finish()
             }
         })
+    }
+
+    /** Zwischen an die Uhr angepasster Darstellung und ganzer Seite (Desktop-Breite, zoombar) wechseln. */
+    private fun toggleWide() {
+        val e = entry ?: return
+        val prefs = Prefs(this)
+        val wide = !prefs.extensionPageWide(e.extensionId)
+        prefs.setExtensionPageWide(e.extensionId, wide)
+        e.session.settings.setViewportMode(
+            if (wide) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+        )
+        edgePan.reset(animate = false)
+        e.session.reload()
+        Ui.toast(this, if (wide) "Ganze Seite – mit zwei Fingern zoomen" else "An die Uhr angepasst")
     }
 
     override fun onStart() {

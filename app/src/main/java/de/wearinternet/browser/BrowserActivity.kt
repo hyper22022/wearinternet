@@ -28,7 +28,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import de.wearinternet.browser.update.Updater
 import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoView
 import kotlin.math.abs
 
 /**
@@ -37,6 +36,7 @@ import kotlin.math.abs
  *    Oben im freien Rand stehen Adresse und Ladebalken, unten Zurück / Menü / Neu laden.
  *  - Andere Rand-Stufen: Seite größer, Menüknopf schwebt unten und blendet sich beim Scrollen aus.
  *  - Freies Scrollen + Zwei-Finger-/Doppeltipp-Zoom; Lünette scrollt flüssig über Geckos APZ.
+ *  - Über den Rand schieben: Am Seitenende wandert die ganze Seite mit, abgeschnittene Ecken werden sichtbar.
  *  - Swipe-Lock: Wischen schließt den Browser nicht (Theme), Zurück über die untere Taste.
  *  - Akku: Seite pausiert, sobald die App nicht sichtbar oder das Display aus ist; nach Zeitablauf geschlossen.
  */
@@ -48,7 +48,9 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
     }
 
     private lateinit var prefs: Prefs
-    private lateinit var geckoView: GeckoView
+    private lateinit var geckoView: PanGeckoView
+    private lateinit var edgePan: EdgePanLayout
+    private var panUrl = ""
 
     // Schwebende Bedienelemente (Rand-Stufen ohne freien Platz oben/unten)
     private lateinit var overlayProgress: ProgressBar
@@ -147,8 +149,9 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         val wrap = FrameLayout.LayoutParams.WRAP_CONTENT
         val screenWidth = resources.displayMetrics.widthPixels
 
-        geckoView = GeckoView(this).apply { setAutofillEnabled(false) }
-        root.addView(geckoView, FrameLayout.LayoutParams(match, match))
+        geckoView = PanGeckoView(this).apply { setAutofillEnabled(false) }
+        edgePan = EdgePanLayout(this).apply { attach(geckoView) }
+        root.addView(edgePan, FrameLayout.LayoutParams(match, match))
 
         // --- Rand oben: Adresse + Ladebalken
         hostLabel = TextView(this).apply {
@@ -257,6 +260,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
     /** Rand um die Seite anwenden und entscheiden, ob die Bedienelemente in die freien Ränder passen. */
     private fun applyLayoutMode(force: Boolean = false) {
         val level = if (MainTab.fullScreen) 0 else prefs.roundInset
+        // "Über den Rand schieben": nicht bei "Ganz sichtbar" (da ist nichts abgeschnitten) und nicht bei Vollbild-Videos.
+        edgePan.panEnabled = prefs.edgePan && !MainTab.fullScreen && level != Ui.INSET_FULLY_VISIBLE
         if (!force && level == appliedInset) return
         appliedInset = level
         val vertical = Ui.applyWebInsets(geckoView, level).second
@@ -531,8 +536,9 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         l.addHeader("Ansicht")
         val insetLabel = Ui.INSET_LABELS.getOrElse(prefs.roundInset) { Ui.INSET_LABELS.last() }
         l.addChip("◯  Rand: $insetLabel", "Wie viel der Seite im runden Display sichtbar ist") { chooseInset() }
-        l.addToggle("Desktop-Ansicht", "Ganze Seite, frei scrollen & zoomen", MainTab.isDesktopMode) { on ->
+        l.addToggle("Desktop-Ansicht", "Alle Seiten wie am PC, frei scrollen & zoomen", MainTab.isDesktopMode) { on ->
             hideMenu()
+            prefs.desktopMode = on
             MainTab.setDesktopMode(on)
         }
         l.addToggle("Lünette waagerecht", "Drehen scrollt seitwärts", prefs.rotaryHorizontal) { on ->
@@ -635,6 +641,11 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
     // ---------------- MainTab.Listener ----------------
 
     override fun onStateChanged() {
+        // Neue Seite → eine Verschiebung über den Rand zurücknehmen.
+        if (MainTab.url != panUrl) {
+            panUrl = MainTab.url
+            edgePan.reset()
+        }
         updateChrome()
     }
 

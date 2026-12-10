@@ -109,8 +109,10 @@ object MainTab {
         context.startActivity(intent)
     }
 
+    /** Desktop-Ansicht für den Tab umschalten (lädt die Seite neu, wenn sich etwas ändert). */
     fun setDesktopMode(enabled: Boolean) {
         val s = session ?: return
+        if (isDesktopMode == enabled) return
         s.settings.setUserAgentMode(
             if (enabled) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
         )

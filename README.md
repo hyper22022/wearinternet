@@ -10,8 +10,8 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 | Scrollen | Frei in alle Richtungen per Touch; **Lünette/Drehkrone** scrollt senkrecht oder (umschaltbar) waagerecht – flüssig über Geckos eigenes (asynchrones) Scrollen, auch wenn die Seite gerade rechnet; Tempo einstellbar |
 | Zoom | Zwei-Finger-Zoom und **Doppeltipp-Zoom**, auf **allen Seiten erzwungen** (wie „Zoom auf allen Websites“ in Firefox) |
 | Swipe-Lock | Wischen vom Rand schließt den Browser nicht (kollidiert sonst mit waagerechtem Scrollen). Zurück = untere Taste der Uhr oder Menüknopf lange drücken |
-| Ansicht | Desktop-Ansicht pro Seite, „Text vergrößern“ für Desktop-Seiten, Schriftgröße, optionale Seitenbreite (320/360/412 px), Rand für die runde Anzeige (Standard „Ganz sichtbar“: die Seite liegt komplett im Kreis, nichts wird abgeschnitten), dunkle Seiten bevorzugt (OLED) |
-| Erweiterungen | **uBlock Origin fest eingebaut**; weitere von Mozilla signierte Erweiterungen von addons.mozilla.org (Seite öffnen und „Zu Firefox hinzufügen“ tippen, oder Kurzname eingeben). Popups, Optionsseiten und Erweiterungs-Tabs werden angezeigt. Updates 1× täglich |
+| Ansicht | **Desktop-Ansicht als Standard** (alle Seiten wie am PC, im Menü oder in den Einstellungen abschaltbar), „Text vergrößern“ für Desktop-Seiten, Schriftgröße, optionale Seitenbreite (320/360/412 px), Rand für die runde Anzeige (Standard „Ganz sichtbar“: die Seite liegt komplett im Kreis, nichts wird abgeschnitten), dunkle Seiten bevorzugt (OLED) |
+| Erweiterungen | **uBlock Origin fest eingebaut**; weitere von Mozilla signierte Erweiterungen von addons.mozilla.org (Seite öffnen und „Zu Firefox hinzufügen“ tippen, oder Kurzname eingeben). Popups, Optionsseiten und Erweiterungs-Tabs werden angezeigt; Popups mit fester Breite (z. B. Bitwarden) lassen sich mit **⤢ „Ganze Seite“** komplett anzeigen und zoomen. Updates 1× täglich |
 | Links aus anderen Apps | App ist als Browser registriert (`http`/`https`), z. B. für **LinkDash**; auch als Standardbrowser wählbar |
 | Suche | DuckDuckGo Lite (Standard, sehr schnell), DuckDuckGo, Startpage, Brave, Ecosia, Qwant, Google, Bing; Eingabe per Tastatur oder Sprache |
 | Lesezeichen & Verlauf | Lokal, Verlauf abschaltbar, privater Modus |
@@ -23,10 +23,11 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 - **Bei „Ganz sichtbar“** (Standard): oben im freien Rand Adresse (🔒 = verschlüsselt) und Ladebalken, unten **← Zurück · ••• Menü · ⟳ Neu laden**. Nichts liegt über der Seite.
 - **Bei den anderen Rand-Stufen**: schwebender Menüknopf (•••) unten – Tippen = Menü, lange drücken = Zurück; er blendet sich beim Wischen kurz aus.
 - **Rand umstellen**: Menü → „Rand“ (Vollbild, Schmal, Mittel, Breit, Ganz sichtbar).
+- **Über den Rand schieben** (alle Stufen außer „Ganz sichtbar“): Ist die Seite links, rechts, oben oder unten am Ende, einfach weiterwischen – die ganze Seite wandert mit (bis 20 %), dahinter ist es schwarz. So kommen die vom runden Display abgeschnittenen Ecken in die Mitte. Zurückwischen schiebt sie wieder an ihren Platz; eine neue Seite startet immer unverschoben. Abschaltbar unter *Einstellungen → Bedienung*.
 - **Untere Taste**: Zurück in der Seite → bei der ersten Seite zurück zum Zifferblatt (Seite bleibt erhalten).
 - **Lünette**: scrollt die Seite; im Menü „Lünette waagerecht“ für breite Seiten.
 - **Lange auf einen Link tippen**: Öffnen, als Lesezeichen speichern, Adresse anzeigen.
-- **Erweiterungen** (z. B. uBlock Origin): erscheinen im Menü unter „Erweiterungen“ mit Zähler; Tippen öffnet ihr Popup.
+- **Erweiterungen** (z. B. uBlock Origin, Bitwarden): erscheinen im Menü unter „Erweiterungen“; Tippen öffnet ihr Popup (alternativ *Menü → Erweiterungen → Name → Öffnen*). Unten im Popup: **⤢** = ganze Seite / an die Uhr angepasst (wird pro Erweiterung gemerkt), **✕** = schließen.
 
 ## Performance
 

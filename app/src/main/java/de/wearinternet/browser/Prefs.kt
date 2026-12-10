@@ -44,7 +44,8 @@ class Prefs(context: Context) {
     var fontInflation: Boolean get() = bool("font_inflation", true); set(v) = setBool("font_inflation", v)
     /** 0 = Systemeinstellung, sonst Prozent. */
     var fontScale: Int get() = int("font_scale", 0); set(v) = setInt("font_scale", v)
-    var desktopMode: Boolean get() = bool("desktop_mode", false); set(v) = setBool("desktop_mode", v)
+    /** Alle Seiten in der Desktop-Ansicht laden (wie am PC). */
+    var desktopMode: Boolean get() = bool("desktop_mode", true); set(v) = setBool("desktop_mode", v)
     /** 0 = Gerät, sonst gewünschte Seitenbreite in CSS-Pixeln (wirkt nach Neustart). */
     var pageWidth: Int get() = int("page_width", 0); set(v) = setInt("page_width", v)
     /** Rand um die Webseite auf runden Displays: 0 = Vollbild … 4 = ganz sichtbar (siehe [Ui.INSET_LABELS]). */
@@ -59,6 +60,8 @@ class Prefs(context: Context) {
     var rotaryHorizontal: Boolean get() = bool("rotary_horizontal", false); set(v) = setBool("rotary_horizontal", v)
     /** Alte Scroll-Methode für die Lünette (über die Seite statt über Geckos flüssiges Scrollen). */
     var rotaryCompat: Boolean get() = bool("rotary_compat", false); set(v) = setBool("rotary_compat", v)
+    /** Seite am Rand mit dem Finger weiter schieben, damit abgeschnittene Ecken sichtbar werden. */
+    var edgePan: Boolean get() = bool("edge_pan", true); set(v) = setBool("edge_pan", v)
 
     // Datenschutz & Sicherheit
     var httpsOnly: Boolean get() = bool("https_only", true); set(v) = setBool("https_only", v)
@@ -92,6 +95,9 @@ class Prefs(context: Context) {
 
     // Erweiterungen
     var ublockSetupDone: Boolean get() = bool("ubo_setup", false); set(v) = setBool("ubo_setup", v)
+    /** Erweiterungsseite als "ganze Seite" (Desktop-Breite, zoombar) statt an die Uhr angepasst. */
+    fun extensionPageWide(id: String): Boolean = bool("ext_wide_$id", false)
+    fun setExtensionPageWide(id: String, wide: Boolean) = setBool("ext_wide_$id", wide)
 
     /** Anteil der Bildschirmhöhe pro Lünetten-Raste. */
     fun rotaryFraction(): Double = when (rotarySpeed) {
