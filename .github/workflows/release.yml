@@ -167,7 +167,7 @@ jobs:
           VERSION_NAME: ${{ steps.version.outputs.name }}
           RELEASE_EXISTS: ${{ steps.existing.outputs.release }}
         run: |
-          GECKO=$(grep -E '^geckoview *=' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
+          GECKO=$(grep -m1 -E '^geckoview *= *"' gradle/libs.versions.toml | sed -E 's/.*"(.*)".*/\1/')
           NOTES="WearInternet ${VERSION_NAME} · GeckoView ${GECKO}
 
           Für die Uhr die passende APK nehmen (meist arm64-v8a, ältere Uhren armeabi-v7a).
