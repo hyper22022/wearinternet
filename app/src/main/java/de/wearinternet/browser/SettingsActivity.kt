@@ -6,6 +6,7 @@ import android.text.InputType
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import de.wearinternet.browser.update.AutoUpdate
 import de.wearinternet.browser.update.Updater
 import org.mozilla.geckoview.StorageController
 
@@ -171,7 +172,17 @@ class SettingsActivity : BaseActivity() {
         if (BuildConfig.UPDATER_ENABLED) {
             list.addHeader("Updates")
             if (Updater.isConfigured()) {
-                list.addToggle("Täglich nach Updates suchen", null, prefs.autoUpdateCheck) { prefs.autoUpdateCheck = it }
+                list.addToggle("Nach Updates suchen", "Beim Öffnen und beim Laden im WLAN", prefs.autoUpdateCheck) {
+                    prefs.autoUpdateCheck = it
+                    AutoUpdate.ensureScheduled(this)
+                    render()
+                }
+                if (prefs.autoUpdateCheck) {
+                    list.addToggle("Automatisch installieren", "Ohne Nachfrage, nur beim Laden im WLAN und nie während du browst", prefs.autoInstallUpdates) {
+                        prefs.autoInstallUpdates = it
+                        if (it && Updater.availableUpdateName(this) != null) AutoUpdate.scheduleSoon(this)
+                    }
+                }
                 val available = Updater.availableUpdateName(this)
                 if (available != null) {
                     list.addChip("⬇  Update auf $available installieren") { Updater.install(this) }.accent(true)

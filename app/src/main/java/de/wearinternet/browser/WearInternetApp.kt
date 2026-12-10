@@ -16,9 +16,13 @@ class WearInternetApp : Application() {
     }
 }
 
-/** Merkt sich die zuletzt aktive Activity, damit Dialoge (Webseiten-Abfragen) dort angezeigt werden können. */
+/** Merkt sich die zuletzt aktive Activity (für Dialoge von Webseiten) und ob die App gerade sichtbar ist. */
 object ActivityTracker : Application.ActivityLifecycleCallbacks {
     private var resumed: WeakReference<Activity>? = null
+    @Volatile private var started = 0
+
+    /** true, solange eine Activity der App sichtbar ist (z. B. kein Update-Neustart während der Nutzung). */
+    val visible: Boolean get() = started > 0
 
     val current: Activity?
         get() = resumed?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
@@ -32,8 +36,14 @@ object ActivityTracker : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityStarted(activity: Activity) {
+        started++
+    }
+
+    override fun onActivityStopped(activity: Activity) {
+        if (started > 0) started--
+    }
+
     override fun onActivityPaused(activity: Activity) = Unit
-    override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 }

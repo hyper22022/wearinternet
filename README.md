@@ -16,7 +16,7 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 | Suche | DuckDuckGo Lite (Standard, sehr schnell), DuckDuckGo, Startpage, Brave, Ecosia, Qwant, Google, Bing; Eingabe per Tastatur oder Sprache |
 | Lesezeichen & Verlauf | Lokal, Verlauf abschaltbar, privater Modus |
 | Akku | Seite pausiert sofort, wenn die App nicht sichtbar oder das Display aus ist (keine Timer, kein Rendern, Medien angehalten); nach einstellbarer Zeit (Standard 5 min) wird sie ganz geschlossen und beim Öffnen wiederhergestellt. Kein Hintergrunddienst, kein Always-on |
-| Updates | GitHub Actions baut signierte APKs, Renovate hebt GeckoView automatisch an, die App prüft 1× täglich auf neue Releases |
+| Updates | GitHub Actions baut signierte APKs, Renovate hebt GeckoView automatisch an, die App **aktualisiert sich selbst** aus GitHub-Releases (beim Laden im WLAN, ohne Nachfrage, nie während du browst) |
 
 ### Bedienung auf der Uhr
 
@@ -102,8 +102,12 @@ Repository-Secrets gelten nur für ihr eigenes Repo – sie müssen in `wearinte
 1. Repo mit GitHub Desktop veröffentlichen (*Publish repository*; privat ist möglich, dann funktioniert aber der Updater in der App nicht – er braucht öffentliche Releases).
 2. **Renovate** aktivieren: <https://github.com/apps/renovate> → für das Repo installieren. Renovate erstellt PRs für neue GeckoView-Versionen; GeckoView-Updates werden nach grünem CI automatisch gemergt.
 3. Jeder Merge, der `gradle/libs.versions.toml` ändert, startet den Workflow **Release**: signierte APKs + `update.json` landen als GitHub-Release. Manuell: *Actions → Release → Run workflow* (Versionsnummer eintragen, z. B. `1.1.0`), ein Tag `v1.1.0` pushen oder auf GitHub ein Release von Hand anlegen – der Workflow hängt die Dateien dann an dieses Release an. Ein Release, das schon Dateien hat, wird nie überschrieben.
-4. Die App (Variante `github`, Release-Build) prüft max. 1× täglich beim Start auf ein neues Release, lädt die passende APK, prüft **SHA-256, Paketname, Version und Signatur** und übergibt sie an den Android-Installer. Einmalig muss „Unbekannte Apps installieren“ erlaubt werden.
-   - Klappt der Installationsdialog auf der Uhr nicht, zeigt die App nur „Update verfügbar“ – dann die APK aus dem Release per ADB installieren.
+4. **Automatische Updates** (Variante `github`, Release-Build, ab Android 12):
+   - Ein Hintergrund-Job läuft alle ~12 Stunden, **aber nur, wenn die Uhr lädt und im WLAN ist** (wie Google es für Wear OS empfiehlt – der Download ist ~200 MB groß). Zusätzlich schaut die App beim Öffnen 1× täglich nach; findet sie etwas, wird das Update beim nächsten Laden geholt.
+   - Er lädt die passende APK aus dem neuesten Release (abgebrochene Downloads werden fortgesetzt), prüft **SHA-256, Paketname, Version und Signatur** und installiert sie **ohne Nachfrage** (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`: die App aktualisiert sich selbst).
+   - **Nie während du browst**: Ist die App offen, wird das Update erst eingespielt, wenn du sie verlässt. Die Seite bleibt erhalten; beim nächsten Öffnen erscheint „WearInternet ist jetzt auf Version …“.
+   - Lässt Android das stille Update nicht zu, liegt die geprüfte APK bereit und das Menü zeigt **„Update auf …“** (Installation mit Bestätigung). Klappt auch der Installationsdialog auf der Uhr nicht: APK per ADB installieren.
+   - Einstellungen → Updates: „Nach Updates suchen“, „Automatisch installieren“ (beides an).
 5. **Alternative mit echten Auto-Updates:** Google Play, interner Testkanal (einmalig 25 $). Dafür die Datei `WearInternet-…-play.aab` aus dem Release hochladen (Variante `play`, ohne eigenen Updater).
 
 ## Sicherheit

@@ -3,10 +3,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Automatische Updates: die App darf sich selbst ohne Nachfrage aktualisieren (Android 12+). -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Nur damit der geplante Update-Job einen Neustart der Uhr übersteht (kein eigener Boot-Empfänger). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
         <receiver
             android:name="de.wearinternet.browser.update.InstallResultReceiver"
             android:exported="false" />
+
+        <!-- Update-Prüfung im Hintergrund (nur beim Laden im WLAN), gestartet vom JobScheduler. -->
+        <service
+            android:name="de.wearinternet.browser.update.UpdateJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

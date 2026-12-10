@@ -82,6 +82,17 @@ class Prefs(context: Context) {
 
     // Updates
     var autoUpdateCheck: Boolean get() = bool("auto_update", true); set(v) = setBool("auto_update", v)
+    /** Gefundene Updates ohne Nachfrage installieren (beim Laden im WLAN, nie während die App offen ist). */
+    var autoInstallUpdates: Boolean get() = bool("auto_install", true); set(v) = setBool("auto_install", v)
+    /** Version, deren stille Installation Android abgelehnt hat (dann nur noch per Menü). */
+    var autoInstallFailedCode: Int get() = int("auto_install_failed", 0); set(v) = setInt("auto_install_failed", v)
+    /** Fertig geladene und geprüfte Update-APK. */
+    var readyUpdateCode: Int get() = int("ready_code", 0); set(v) = setInt("ready_code", v)
+    var readyUpdateFile: String
+        get() = sp.getString("ready_file", "") ?: ""
+        set(v) = sp.edit { putString("ready_file", v) }
+    /** Zuletzt gestartete Version (für den Hinweis nach einem Update). */
+    var lastSeenVersionCode: Int get() = int("last_seen_code", 0); set(v) = setInt("last_seen_code", v)
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0L)
         set(v) = sp.edit { putLong("last_update_check", v) }

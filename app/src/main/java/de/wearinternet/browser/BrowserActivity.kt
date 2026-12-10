@@ -26,6 +26,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import de.wearinternet.browser.update.AutoUpdate
 import de.wearinternet.browser.update.Updater
 import org.mozilla.geckoview.GeckoSession
 import kotlin.math.abs
@@ -133,6 +134,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         Extensions.addListener(extensionListener)
         onBackPressedDispatcher.addCallback(this, backCallback)
         registerScreenReceiver()
+        Updater.afterStart(this)
+        AutoUpdate.ensureScheduled(this)
 
         val handled = savedInstanceState == null && handleIntent(intent)
         if (!handled && !MainTab.hasPage && !MainTab.restored) {
@@ -311,7 +314,10 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
             it.setPriorityHint(GeckoSession.PRIORITY_DEFAULT)
         }
         MainTab.persistState()
-        if (!isChangingConfigurations) MainTab.scheduleSuspend(prefs.backgroundTimeoutMin * 60_000L)
+        if (!isChangingConfigurations) {
+            MainTab.scheduleSuspend(prefs.backgroundTimeoutMin * 60_000L)
+            Updater.onAppHidden(this) // ein fertig geladenes Update jetzt einspielen
+        }
         super.onStop()
     }
 
@@ -554,7 +560,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         l.addHeader("Browser")
         val update = Updater.availableUpdateName(this)
         if (update != null) {
-            l.addChip("⬇  Update auf $update", "Neue Version installieren") { Updater.install(this) }.accent(true)
+            val hint = if (Updater.willInstallAutomatically(this)) "Kommt automatisch beim Laden – oder jetzt tippen" else "Neue Version installieren"
+            l.addChip("⬇  Update auf $update", hint) { Updater.install(this) }.accent(true)
         }
         l.addChip("🧩  Erweiterungen") { startActivity(Intent(this, ExtensionsActivity::class.java)) }
         l.addChip("⚙  Einstellungen") { startActivity(Intent(this, SettingsActivity::class.java)) }
