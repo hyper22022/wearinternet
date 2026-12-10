@@ -41,6 +41,10 @@ jobs:
       - name: Release-Build prüfen (unsigniert)
         run: ./gradlew --no-daemon --stacktrace :app:assembleGithubRelease
 
+      # Das Play-Bundle (AAB) läuft getrennt, weil es ohne ABI-Splits gebaut wird.
+      - name: Play-Bundle prüfen (unsigniert)
+        run: ./gradlew --no-daemon --stacktrace :app:bundlePlayRelease
+
       - uses: actions/upload-artifact@v4
         with:
           name: wearinternet-debug-apks

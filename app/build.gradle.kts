@@ -138,9 +138,14 @@ android {
     }
 
     // Eine APK pro Prozessor-Architektur: spart auf der Uhr ca. die Hälfte an Speicher.
+    // Beim AAB (bundle…) teilt der Play Store selbst nach Architektur auf. ABI-Splits stören
+    // dort ("Multiple shrunk-resources files"), deshalb sind sie für Bundle-Builds aus.
+    val buildsBundle = gradle.startParameter.taskNames.any {
+        it.substringAfterLast(':').startsWith("bundle")
+    }
     splits {
         abi {
-            isEnable = true
+            isEnable = !buildsBundle
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false

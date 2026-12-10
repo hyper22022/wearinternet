@@ -4,13 +4,18 @@ name: Release
 # Auslöser:
 #  - ein Tag "v…" (z. B. v1.2.0),
 #  - jede Änderung an den Abhängigkeiten auf main (z. B. von Renovate gemergtes GeckoView-Update),
-#  - manuell über "Run workflow".
+#  - manuell über "Run workflow" (optional mit Versionsnummer, z. B. 1.0.0).
 on:
   push:
     tags: ["v*"]
     branches: [main]
     paths: ["gradle/libs.versions.toml"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versionsnummer ohne v, z. B. 1.0.0 (leer = automatisch 1.<Laufnummer>)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -37,8 +42,13 @@ jobs:
 
       - name: Version festlegen
         id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ -n "$INPUT_VERSION" ]]; then
+            NAME="${INPUT_VERSION#v}"
+            TAG="v${NAME}"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             NAME="${GITHUB_REF_NAME#v}"
             TAG="$GITHUB_REF_NAME"
           else
@@ -53,6 +63,17 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      # Ein veröffentlichtes Release wird nie überschrieben: früh abbrechen statt nach dem Build.
+      - name: Prüfen, ob es das Release schon gibt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $TAG gibt es schon. Bitte eine neue Versionsnummer nehmen."
+            exit 1
+          fi
 
       # Secrets wie in deinen anderen Projekten: ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD.
       # Optional: ANDROID_KEY_ALIAS (sonst wird der erste Alias im Keystore genommen) und
@@ -93,7 +114,12 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE" \
             -Pwearinternet.updateRepo="$UPDATE_REPO" \
-            :app:assembleGithubRelease :app:bundlePlayRelease
+            :app:assembleGithubRelease
+          # Eigener Aufruf: das Play-Bundle wird ohne ABI-Splits gebaut.
+          ./gradlew --no-daemon --stacktrace \
+            -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE" \
+            -Pwearinternet.updateRepo="$UPDATE_REPO" \
+            :app:bundlePlayRelease
 
       - name: Dateien und update.json zusammenstellen
         env:
@@ -137,6 +163,14 @@ jobs:
 
           Für die Uhr die passende APK nehmen (meist arm64-v8a, ältere Uhren armeabi-v7a).
           Installation per ADB: adb install -r WearInternet-${VERSION_NAME}-arm64-v8a.apk"
+          # Manuell gestartet und das Tag gibt es schon ohne Release (z. B. nach einem
+          # fehlgeschlagenen Lauf): Tag auf den Commit setzen, der gerade gebaut wurde.
+          if [[ "$GITHUB_REF" != refs/tags/* ]] && \
+             gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            echo "Tag $TAG auf $GITHUB_SHA verschoben."
+          fi
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
