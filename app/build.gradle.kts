@@ -192,4 +192,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.recyclerview)
+    // Installiert das Baseline-Profil auch bei Installation per ADB/GitHub (vorkompilierter Code = flüssiger).
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 }

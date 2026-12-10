@@ -36,6 +36,11 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace :app:assembleGithubDebug
 
+      # Prüft den optimierten Release-Build (R8, Baseline-Profil) schon vor einem echten Release.
+      # Ohne Signatur-Secrets entsteht hier nur eine unsignierte Test-APK, die nicht hochgeladen wird.
+      - name: Release-Build prüfen (unsigniert)
+        run: ./gradlew --no-daemon --stacktrace :app:assembleGithubRelease
+
       - uses: actions/upload-artifact@v4
         with:
           name: wearinternet-debug-apks

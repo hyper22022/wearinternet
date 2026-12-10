@@ -33,7 +33,6 @@ object Extensions {
     /** Installierte Erweiterungen (id → Erweiterung). */
     val installed = LinkedHashMap<String, WebExtension>()
     private val defaultActions = HashMap<String, WebExtension.Action>()
-    private val tabActions = HashMap<String, WebExtension.Action>()
     private val listeners = LinkedHashSet<() -> Unit>()
 
     /** Erweiterungen, deren Installation die App selbst angestoßen hat (ohne Rückfrage bestätigen). */
@@ -70,17 +69,6 @@ object Extensions {
         installed[ext.id] = ext
         ext.setActionDelegate(actionDelegate)
         ext.setTabDelegate(tabDelegate)
-        MainTab.session?.let { attach(it, ext) }
-    }
-
-    private fun attach(session: GeckoSession, ext: WebExtension) {
-        session.webExtensionController.setActionDelegate(ext, tabActionDelegate)
-    }
-
-    /** Wird beim Öffnen des Haupt-Tabs aufgerufen, damit Erweiterungen (z. B. Zähler von uBlock) den Tab kennen. */
-    fun attachToSession(session: GeckoSession) {
-        tabActions.clear()
-        installed.values.forEach { attach(session, it) }
     }
 
     // ---------------- uBlock Origin ----------------
@@ -162,7 +150,6 @@ object Extensions {
         controller?.uninstall(ext)?.accept({ _ ->
             installed.remove(ext.id)
             defaultActions.remove(ext.id)
-            tabActions.remove(ext.id)
             changed()
         }, { _ -> Ui.toast(app, "Entfernen fehlgeschlagen") })
     }
@@ -190,23 +177,22 @@ object Extensions {
 
     class ActionEntry(val extension: WebExtension, val action: WebExtension.Action)
 
-    /** Aktionen aktiver Erweiterungen, mit tab-spezifischen Werten (z. B. Zähler) überlagert. */
+    /**
+     * Aktionen aktiver Erweiterungen. Bewusst ohne tab-spezifische Zähler: deren ständige Updates
+     * (z. B. uBlock-Zähler bei jedem blockierten Element) kosten auf der Uhr unnötig Rechenzeit.
+     */
     fun actions(): List<ActionEntry> = installed.values
         .filter { it.metaData.enabled }
         .mapNotNull { ext ->
-            val def = defaultActions[ext.id]
-            val tab = tabActions[ext.id]
-            val action = when {
-                tab != null && def != null -> tab.withDefault(def)
-                else -> tab ?: def
-            }
-            action?.takeIf { it.enabled != false }?.let { ActionEntry(ext, it) }
+            defaultActions[ext.id]?.takeIf { it.enabled != false }?.let { ActionEntry(ext, it) }
         }
 
     private val actionDelegate = object : WebExtension.ActionDelegate {
         override fun onBrowserAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
-            if (session == null) defaultActions[extension.id] = action else tabActions[extension.id] = action
-            changed()
+            if (session == null) {
+                defaultActions[extension.id] = action
+                changed()
+            }
         }
 
         override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? {
@@ -220,13 +206,6 @@ object Extensions {
 
         override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
             GeckoResult.fromValue(openPage(extension.metaData.name, ExtensionPageActivity.KIND_POPUP, null))
-    }
-
-    private val tabActionDelegate = object : WebExtension.ActionDelegate {
-        override fun onBrowserAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
-            tabActions[extension.id] = action
-            changed()
-        }
     }
 
     private val tabDelegate = object : WebExtension.TabDelegate {

@@ -51,26 +51,38 @@ object Ui {
         view.setPadding(h, v, h, v)
     }
 
+    const val INSET_FULLY_VISIBLE = 4
+    val INSET_LABELS = listOf("Vollbild (Ecken abgeschnitten)", "Schmal", "Mittel", "Breit", "Ganz sichtbar")
+
     /**
-     * Rückt die Webseite auf runden Displays vom Rand ab, damit links und rechts nichts im Bogen verschwindet.
-     * Ein Rechteck passt nie ganz in einen Kreis – seitlich wird deshalb mehr Abstand genommen als oben/unten,
-     * weil man senkrecht ohnehin scrollt. Bei "mittel" (9 %) sind die Seitenränder auf ~60 % der Höhe ganz sichtbar.
+     * Abstand der Webseite zum Displayrand als Anteil (seitlich, oben/unten).
+     * Ein Rechteck passt nie ganz in einen Kreis: Die Stufen 1–3 lassen die Ecken noch etwas abschneiden,
+     * "Ganz sichtbar" legt ein 4:3-Rechteck vollständig in den Kreis (mit kleinem Sicherheitsabstand) –
+     * oben und unten bleibt dann Platz für Adresse, Ladebalken und Knöpfe.
      */
-    fun applyWebInsets(view: View, level: Int) {
-        val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        val dm = view.resources.displayMetrics
-        val fraction = if (!isRound(view.context)) 0f else when (level) {
-            1 -> 0.05f
-            2 -> 0.09f
-            3 -> 0.13f
-            else -> 0f
+    fun webInsetFractions(context: Context, level: Int): Pair<Float, Float> {
+        if (!isRound(context)) return 0f to 0f
+        return when (level) {
+            1 -> 0.06f to 0.03f
+            2 -> 0.10f to 0.05f
+            3 -> 0.13f to 0.065f
+            INSET_FULLY_VISIBLE -> 0.108f to 0.206f // Breite 78,4 %, Höhe 58,8 % → Ecken auf 98 % des Radius
+            else -> 0f to 0f
         }
-        val h = (dm.widthPixels * fraction).roundToInt()
-        val v = (dm.heightPixels * fraction * 0.5f).roundToInt()
+    }
+
+    /** Rückt die GeckoView passend ab und liefert die Abstände in Pixeln (seitlich, oben/unten). */
+    fun applyWebInsets(view: View, level: Int): Pair<Int, Int> {
+        val dm = view.resources.displayMetrics
+        val (fh, fv) = webInsetFractions(view.context, level)
+        val h = (dm.widthPixels * fh).roundToInt()
+        val v = (dm.heightPixels * fv).roundToInt()
+        val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return h to v
         if (lp.leftMargin != h || lp.rightMargin != h || lp.topMargin != v || lp.bottomMargin != v) {
             lp.setMargins(h, v, h, v)
             view.layoutParams = lp
         }
+        return h to v
     }
 
     fun rounded(color: Int, radius: Float): GradientDrawable = GradientDrawable().apply {

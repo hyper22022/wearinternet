@@ -43,7 +43,7 @@ object Gecko {
             .configFilePath("") // nie eine Debug-Konfigurationsdatei von außen einlesen
             .aboutConfigEnabled(false)
             .remoteDebuggingEnabled(false)
-            .consoleOutput(BuildConfig.DEBUG)
+            .consoleOutput(false) // keine Webseiten-Konsolenausgaben ins Systemlog (kostet Zeit)
             .contentBlocking(contentBlocking)
             .allowInsecureConnections(
                 if (prefs.httpsOnly) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.ALLOW_ALL
@@ -61,7 +61,7 @@ object Gecko {
             .webFontsEnabled(prefs.webFonts)
             // Zoom überall erzwingen, Doppeltipp-Zoom, kein ungefragtes Reinzoomen bei Eingabefeldern.
             .forceUserScalableEnabled(true)
-            .doubleTapZoomingEnabled(true)
+            .doubleTapZoomingEnabled(prefs.doubleTapZoom)
             .inputAutoZoomEnabled(false)
             .fontInflation(prefs.fontInflation)
             .preferredColorScheme(
@@ -77,8 +77,10 @@ object Gecko {
 
         // Optionale Seitenbreite: rendert Seiten mit z. B. 360 CSS-Pixeln statt der sehr schmalen Uhr-Breite.
         if (prefs.pageWidth > 0) {
-            val widthPx = app.resources.displayMetrics.widthPixels
-            val density = widthPx.toFloat() / prefs.pageWidth
+            // Tatsächliche Breite der Webseite (abzüglich Rand auf runden Displays).
+            val insetH = Ui.webInsetFractions(app, prefs.roundInset).first
+            val widthPx = app.resources.displayMetrics.widthPixels * (1f - 2f * insetH)
+            val density = widthPx / prefs.pageWidth
             if (density in 0.5f..4f) builder.displayDensityOverride(density)
         }
 
@@ -106,6 +108,7 @@ object Gecko {
         s.setJavaScriptEnabled(prefs.javaScript)
         s.setWebFontsEnabled(prefs.webFonts)
         s.setFontInflationEnabled(prefs.fontInflation)
+        s.setDoubleTapZoomingEnabled(prefs.doubleTapZoom)
         s.setPreferredColorScheme(
             if (prefs.darkPages) GeckoRuntimeSettings.COLOR_SCHEME_DARK else GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
         )

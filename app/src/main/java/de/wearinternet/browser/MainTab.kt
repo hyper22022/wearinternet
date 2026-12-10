@@ -11,7 +11,6 @@ import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
-import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.WebResponse
 import java.io.File
@@ -25,7 +24,6 @@ object MainTab {
     interface Listener {
         fun onStateChanged()
         fun onFullScreenChanged(fullScreen: Boolean)
-        fun onScrolled()
         fun onContextMenu(element: GeckoSession.ContentDelegate.ContextElement)
         fun onSessionReplaced()
     }
@@ -52,7 +50,6 @@ object MainTab {
         private set
 
     private var lastState: GeckoSession.SessionState? = null
-    private var mediaSession: MediaSession? = null
     private lateinit var appContext: Context
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -79,7 +76,7 @@ object MainTab {
             GeckoSessionSettings.Builder()
                 .usePrivateMode(prefs.privateMode)
                 .useTrackingProtection(true)
-                .suspendMediaWhenInactive(true)
+                .suspendMediaWhenInactive(true) // Medien pausieren automatisch, sobald der Tab inaktiv ist
                 .userAgentMode(if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
                 .viewportMode(if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
                 .build()
@@ -89,11 +86,8 @@ object MainTab {
         s.setContentDelegate(content)
         s.setPromptDelegate(Prompts)
         s.setPermissionDelegate(DenyPermissions)
-        s.setScrollDelegate(scroll)
-        s.setMediaSessionDelegate(media)
         s.open(runtime)
         session = s
-        Extensions.attachToSession(s)
         runtime.webExtensionController.setTabActive(s, true)
 
         val state = lastState ?: if (prefs.privateMode) null else readState()
@@ -126,13 +120,6 @@ object MainTab {
         s.reload()
     }
 
-    fun pauseMedia() {
-        try {
-            mediaSession?.pause()
-        } catch (_: Exception) {
-        }
-    }
-
     /** Nach [delayMs] im Hintergrund wird die Seite geschlossen (Akku/Speicher). */
     fun scheduleSuspend(delayMs: Long) {
         main.removeCallbacks(suspendRunnable)
@@ -148,7 +135,6 @@ object MainTab {
     fun suspendSession() {
         val s = session ?: return
         persistState()
-        mediaSession = null
         try {
             s.close()
         } catch (_: Exception) {
@@ -350,22 +336,6 @@ object MainTab {
         }
     }
 
-    private val scroll = object : GeckoSession.ScrollDelegate {
-        override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
-            listener?.onScrolled()
-        }
-    }
-
-    private val media = object : MediaSession.Delegate {
-        override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
-            MainTab.mediaSession = mediaSession
-        }
-
-        override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
-            if (MainTab.mediaSession === mediaSession) MainTab.mediaSession = null
-        }
-    }
-
     /** Inhaltsprozess abgestürzt oder vom System beendet → Tab neu aufbauen und Zustand wiederherstellen. */
     private fun recover(crashed: GeckoSession) {
         if (crashed !== session) return
@@ -378,7 +348,6 @@ object MainTab {
         } catch (_: Exception) {
         }
         session = null
-        mediaSession = null
         if (crashLoop) {
             // Seite stürzt immer wieder ab → nicht erneut laden.
             lastState = null

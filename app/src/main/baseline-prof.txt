@@ -1,0 +1,7 @@
+# Baseline-Profil: Diese Klassen/Methoden werden bei Release-Builds vorab (AOT) kompiliert,
+# statt beim Benutzen erst interpretiert und per JIT übersetzt zu werden. Das betrifft vor allem
+# GeckoViews Java-Schicht (Touch-/Scroll-Weitergabe, Ereignisse aus der Engine) und die App selbst.
+# Debug-Builds ignorieren Profile – der Effekt ist nur in Release-Builds spürbar.
+HSPLde/wearinternet/browser/**->**(**)**
+HSPLorg/mozilla/geckoview/**->**(**)**
+HSPLorg/mozilla/gecko/**->**(**)**

@@ -47,14 +47,18 @@ class Prefs(context: Context) {
     var desktopMode: Boolean get() = bool("desktop_mode", false); set(v) = setBool("desktop_mode", v)
     /** 0 = Gerät, sonst gewünschte Seitenbreite in CSS-Pixeln (wirkt nach Neustart). */
     var pageWidth: Int get() = int("page_width", 0); set(v) = setInt("page_width", v)
-    /** Rand um die Webseite auf runden Displays: 0 = aus, 1 = schmal, 2 = mittel, 3 = breit. */
-    var roundInset: Int get() = int("round_inset", 2); set(v) = setInt("round_inset", v)
+    /** Rand um die Webseite auf runden Displays: 0 = Vollbild … 4 = ganz sichtbar (siehe [Ui.INSET_LABELS]). */
+    var roundInset: Int get() = int("round_inset", Ui.INSET_FULLY_VISIBLE); set(v) = setInt("round_inset", v)
+    /** Doppeltipp-Zoom (auf Desktop-Seiten wartet jeder Tipp sonst ~0,3 s, ob ein zweiter folgt). */
+    var doubleTapZoom: Boolean get() = bool("double_tap_zoom", true); set(v) = setBool("double_tap_zoom", v)
     var webFonts: Boolean get() = bool("web_fonts", true); set(v) = setBool("web_fonts", v)
 
     // Bedienung
     /** 1 = langsam … 4 = sehr schnell. */
     var rotarySpeed: Int get() = int("rotary_speed", 2); set(v) = setInt("rotary_speed", v)
     var rotaryHorizontal: Boolean get() = bool("rotary_horizontal", false); set(v) = setBool("rotary_horizontal", v)
+    /** Alte Scroll-Methode für die Lünette (über die Seite statt über Geckos flüssiges Scrollen). */
+    var rotaryCompat: Boolean get() = bool("rotary_compat", false); set(v) = setBool("rotary_compat", v)
 
     // Datenschutz & Sicherheit
     var httpsOnly: Boolean get() = bool("https_only", true); set(v) = setBool("https_only", v)

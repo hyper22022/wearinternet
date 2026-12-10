@@ -9,8 +9,6 @@ import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
-import org.mozilla.geckoview.PanZoomController
-import org.mozilla.geckoview.ScreenLength
 import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.WebResponse
 
@@ -165,8 +163,8 @@ class ExtensionPageActivity : BaseActivity() {
 
     override fun onRotary(delta: Float): Boolean {
         val session = entry?.session ?: return false
-        val f = (delta * Prefs(this).rotaryFraction()).coerceIn(-0.9, 0.9)
-        session.panZoomController.scrollBy(ScreenLength.zero(), ScreenLength.fromVisualViewportHeight(f), PanZoomController.SCROLL_BEHAVIOR_SMOOTH)
+        if (!::geckoView.isInitialized) return false
+        scrollWebPage(geckoView, session, delta, horizontal = false)
         return true
     }
 

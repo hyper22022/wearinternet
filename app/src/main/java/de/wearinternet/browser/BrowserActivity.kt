@@ -10,9 +10,12 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -26,16 +29,16 @@ import androidx.lifecycle.Lifecycle
 import de.wearinternet.browser.update.Updater
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
-import org.mozilla.geckoview.PanZoomController
-import org.mozilla.geckoview.ScreenLength
+import kotlin.math.abs
 
 /**
- * Vollbild-Browser für die Uhr.
- *  - Freies Scrollen in alle Richtungen + Zwei-Finger-/Doppeltipp-Zoom (GeckoView, Zoom auf allen Seiten erzwungen)
- *  - Lünette/Drehkrone scrollt senkrecht oder waagerecht
- *  - Swipe-Lock: Wischen schließt den Browser nicht (Theme), Zurück über die untere Taste
- *  - Kleiner Menüknopf unten (Tippen = Menü, lange drücken = Zurück), blendet sich beim Scrollen aus
- *  - Akku: Seite pausiert, sobald die App nicht sichtbar oder das Display aus ist; nach Zeitablauf geschlossen
+ * Browser für die runde Uhr.
+ *  - Standard "Ganz sichtbar": Die Seite liegt komplett innerhalb des Kreises, nichts wird abgeschnitten.
+ *    Oben im freien Rand stehen Adresse und Ladebalken, unten Zurück / Menü / Neu laden.
+ *  - Andere Rand-Stufen: Seite größer, Menüknopf schwebt unten und blendet sich beim Scrollen aus.
+ *  - Freies Scrollen + Zwei-Finger-/Doppeltipp-Zoom; Lünette scrollt flüssig über Geckos APZ.
+ *  - Swipe-Lock: Wischen schließt den Browser nicht (Theme), Zurück über die untere Taste.
+ *  - Akku: Seite pausiert, sobald die App nicht sichtbar oder das Display aus ist; nach Zeitablauf geschlossen.
  */
 class BrowserActivity : BaseActivity(), MainTab.Listener {
 
@@ -46,19 +49,42 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
 
     private lateinit var prefs: Prefs
     private lateinit var geckoView: GeckoView
-    private lateinit var progressBar: ProgressBar
-    private lateinit var menuButton: TextView
+
+    // Schwebende Bedienelemente (Rand-Stufen ohne freien Platz oben/unten)
+    private lateinit var overlayProgress: ProgressBar
+    private lateinit var overlayMenuButton: TextView
+
+    // Bedienelemente in den freien Rändern ("Ganz sichtbar")
+    private lateinit var topBand: LinearLayout
+    private lateinit var hostLabel: TextView
+    private lateinit var bandProgress: ProgressBar
+    private lateinit var bottomBand: LinearLayout
+    private lateinit var bandBack: TextView
+    private lateinit var bandReload: TextView
+
     private lateinit var menuOverlay: FrameLayout
     private lateinit var menuScroll: ScrollView
     private lateinit var menuList: LinearLayout
 
     private val handler = Handler(Looper.getMainLooper())
-    private var buttonHidden = false
     private var screenReceiver: BroadcastReceiver? = null
+    private var attachRetries = 0
+
+    private var bandMode = false
+    private var appliedInset = -1
+    private var shownHostText: String? = null
+    private var shownLoading: Boolean? = null
+
+    // Menüknopf beim Scrollen ausblenden – über eigene Touch-Erkennung statt Scroll-Meldungen von Gecko.
+    private var buttonHidden = false
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var touchMoved = false
+    private var touchSlop = 0
 
     private val showButtonRunnable = Runnable {
         buttonHidden = false
-        if (::menuButton.isInitialized) menuButton.animate().alpha(BUTTON_ALPHA).setDuration(150).start()
+        if (::overlayMenuButton.isInitialized) overlayMenuButton.animate().alpha(BUTTON_ALPHA).setDuration(150).start()
     }
 
     private val extensionListener: () -> Unit = { if (menuVisible) buildMenu() }
@@ -95,7 +121,9 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         buildLayout()
+        applyLayoutMode()
 
         MainTab.ensureOpen(this)
         attachSession()
@@ -116,24 +144,61 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         val round = Ui.isRound(this)
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val match = FrameLayout.LayoutParams.MATCH_PARENT
+        val wrap = FrameLayout.LayoutParams.WRAP_CONTENT
+        val screenWidth = resources.displayMetrics.widthPixels
 
         geckoView = GeckoView(this).apply { setAutofillEnabled(false) }
         root.addView(geckoView, FrameLayout.LayoutParams(match, match))
-        Ui.applyWebInsets(geckoView, prefs.roundInset)
 
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            isIndeterminate = false
-            progressTintList = ColorStateList.valueOf(Ui.ACCENT)
-            progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
-            visibility = View.GONE
+        // --- Rand oben: Adresse + Ladebalken
+        hostLabel = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Ui.TEXT_DIM)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = (screenWidth * 0.62f).toInt()
         }
-        val barWidth = (resources.displayMetrics.widthPixels * 0.45f).toInt()
-        root.addView(progressBar, FrameLayout.LayoutParams(barWidth, Ui.dp(this, 4f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+        bandProgress = progressBar().apply { visibility = View.INVISIBLE }
+        topBand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+            setPadding(0, 0, 0, Ui.dp(this@BrowserActivity, 3f))
+            visibility = View.GONE
+            addView(hostLabel, LinearLayout.LayoutParams(wrap, wrap))
+            addView(bandProgress, LinearLayout.LayoutParams((screenWidth * 0.5f).toInt(), Ui.dp(this@BrowserActivity, 3f)).apply {
+                topMargin = Ui.dp(this@BrowserActivity, 3f)
+            })
+        }
+        root.addView(topBand, FrameLayout.LayoutParams(match, 0, Gravity.TOP))
+
+        // --- Rand unten: Zurück / Menü / Neu laden
+        bandBack = bandButton("←", "Zurück") { MainTab.session?.goBack() }
+        val bandMenu = bandButton("•••", "Menü") { showMenu() }
+        bandReload = bandButton("⟳", "Neu laden") {
+            if (MainTab.loading) MainTab.session?.stop() else MainTab.session?.reload()
+        }
+        bottomBand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+            setPadding(0, Ui.dp(this@BrowserActivity, 5f), 0, 0)
+            visibility = View.GONE
+            val gap = Ui.dp(this@BrowserActivity, 6f)
+            addView(bandBack, LinearLayout.LayoutParams(Ui.dp(this@BrowserActivity, 38f), Ui.dp(this@BrowserActivity, 30f)))
+            addView(bandMenu, LinearLayout.LayoutParams(Ui.dp(this@BrowserActivity, 46f), Ui.dp(this@BrowserActivity, 30f)).apply {
+                marginStart = gap
+                marginEnd = gap
+            })
+            addView(bandReload, LinearLayout.LayoutParams(Ui.dp(this@BrowserActivity, 38f), Ui.dp(this@BrowserActivity, 30f)))
+        }
+        root.addView(bottomBand, FrameLayout.LayoutParams(match, 0, Gravity.BOTTOM))
+
+        // --- Schwebende Variante
+        overlayProgress = progressBar().apply { visibility = View.GONE }
+        root.addView(overlayProgress, FrameLayout.LayoutParams((screenWidth * 0.45f).toInt(), Ui.dp(this, 4f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = Ui.dp(this@BrowserActivity, if (round) 8f else 2f)
         })
-
-        menuButton = TextView(this).apply {
+        overlayMenuButton = TextView(this).apply {
             text = "•••"
             textSize = 13f
             gravity = Gravity.CENTER
@@ -148,10 +213,11 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
                 true
             }
         }
-        root.addView(menuButton, FrameLayout.LayoutParams(Ui.dp(this, 44f), Ui.dp(this, 28f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+        root.addView(overlayMenuButton, FrameLayout.LayoutParams(Ui.dp(this, 44f), Ui.dp(this, 28f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = Ui.dp(this@BrowserActivity, if (round) 6f else 3f)
         })
 
+        // --- Menü
         menuOverlay = FrameLayout(this).apply {
             setBackgroundColor(0xF2000000.toInt())
             visibility = View.GONE
@@ -166,6 +232,46 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         setContentView(root)
     }
 
+    private fun progressBar(): ProgressBar =
+        ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            isIndeterminate = false
+            progressTintList = ColorStateList.valueOf(Ui.ACCENT)
+            progressBackgroundTintList = ColorStateList.valueOf(0x33FFFFFF)
+        }
+
+    private fun bandButton(glyph: String, description: String, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = glyph
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = Ui.pressable(this@BrowserActivity, Ui.SURFACE, 15f)
+            contentDescription = description
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onClick()
+            }
+        }
+
+    /** Rand um die Seite anwenden und entscheiden, ob die Bedienelemente in die freien Ränder passen. */
+    private fun applyLayoutMode(force: Boolean = false) {
+        val level = if (MainTab.fullScreen) 0 else prefs.roundInset
+        if (!force && level == appliedInset) return
+        appliedInset = level
+        val vertical = Ui.applyWebInsets(geckoView, level).second
+        bandMode = vertical >= Ui.dp(this, 36f)
+        if (bandMode) {
+            (topBand.layoutParams as FrameLayout.LayoutParams).height = vertical
+            (bottomBand.layoutParams as FrameLayout.LayoutParams).height = vertical
+            topBand.requestLayout()
+            bottomBand.requestLayout()
+        }
+        shownHostText = null
+        shownLoading = null
+        updateChrome()
+    }
+
     // ---------------- Lebenszyklus / Akku ----------------
 
     override fun onStart() {
@@ -174,13 +280,15 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         val session = MainTab.ensureOpen(this)
         attachSession()
         session.setActive(true)
+        // Sichtbarer Tab: Gecko soll dessen Inhaltsprozess bevorzugt am Leben halten.
+        session.setPriorityHint(GeckoSession.PRIORITY_HIGH)
         Gecko.runtime(this).webExtensionController.setTabActive(session, true)
         updateChrome()
     }
 
     override fun onResume() {
         super.onResume()
-        Ui.applyWebInsets(geckoView, prefs.roundInset) // falls in den Einstellungen geändert
+        applyLayoutMode() // falls in den Einstellungen geändert
         MainTab.session?.setFocused(true)
         Extensions.checkUpdates(force = false)
         Updater.checkInBackground(this, force = false) { if (menuVisible) buildMenu() }
@@ -193,15 +301,17 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
 
     override fun onStop() {
         // Nicht sichtbar → Seite anhalten (keine Timer, kein Rendern, Medien pausiert).
-        MainTab.session?.setActive(false)
-        MainTab.pauseMedia()
+        MainTab.session?.let {
+            it.setActive(false)
+            it.setPriorityHint(GeckoSession.PRIORITY_DEFAULT)
+        }
         MainTab.persistState()
         if (!isChangingConfigurations) MainTab.scheduleSuspend(prefs.backgroundTimeoutMin * 60_000L)
         super.onStop()
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(showButtonRunnable)
+        handler.removeCallbacksAndMessages(null)
         if (MainTab.listener === this) MainTab.listener = null
         Extensions.removeListener(extensionListener)
         screenReceiver?.let { unregisterReceiver(it) }
@@ -215,10 +325,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
-                    Intent.ACTION_SCREEN_OFF -> {
-                        MainTab.session?.setActive(false)
-                        MainTab.pauseMedia()
-                    }
+                    Intent.ACTION_SCREEN_OFF -> MainTab.session?.setActive(false)
                     Intent.ACTION_SCREEN_ON ->
                         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) MainTab.session?.setActive(true)
                 }
@@ -244,8 +351,6 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
             if (attachRetries++ < 5) handler.postDelayed({ if (!isDestroyed) attachSession() }, 200)
         }
     }
-
-    private var attachRetries = 0
 
     // ---------------- Links von außen ----------------
 
@@ -284,20 +389,58 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         return false
     }
 
-    // ---------------- Lünette ----------------
+    // ---------------- Eingabe: Touch & Lünette ----------------
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!bandMode && !menuVisible) trackTouchForMenuButton(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Schwebender Menüknopf: beim Wischen/Zoomen ausblenden, kurz danach wieder zeigen. Kostet keine Gecko-Meldungen. */
+    private fun trackTouchForMenuButton(ev: MotionEvent) {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchDownX = ev.rawX
+                touchDownY = ev.rawY
+                touchMoved = false
+            }
+            MotionEvent.ACTION_MOVE -> if (!touchMoved &&
+                (abs(ev.rawX - touchDownX) > touchSlop || abs(ev.rawY - touchDownY) > touchSlop)
+            ) {
+                touchMoved = true
+                hideMenuButtonBriefly()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                touchMoved = true
+                hideMenuButtonBriefly()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (touchMoved) scheduleMenuButtonShow()
+        }
+    }
+
+    private fun hideMenuButtonBriefly() {
+        handler.removeCallbacks(showButtonRunnable)
+        if (!buttonHidden) {
+            buttonHidden = true
+            overlayMenuButton.animate().alpha(0f).setDuration(120).start()
+        }
+    }
+
+    private fun scheduleMenuButtonShow() {
+        handler.removeCallbacks(showButtonRunnable)
+        handler.postDelayed(showButtonRunnable, 1200)
+    }
 
     override fun rotaryTarget(): View? = if (menuVisible) menuScroll else null
 
     override fun onRotary(delta: Float): Boolean {
         if (menuVisible) return super.onRotary(delta)
         val session = MainTab.session ?: return false
-        val f = (delta * prefs.rotaryFraction()).coerceIn(-0.9, 0.9)
-        val pzc = session.panZoomController
-        if (prefs.rotaryHorizontal) {
-            pzc.scrollBy(ScreenLength.fromVisualViewportWidth(f), ScreenLength.zero(), PanZoomController.SCROLL_BEHAVIOR_SMOOTH)
-        } else {
-            pzc.scrollBy(ScreenLength.zero(), ScreenLength.fromVisualViewportHeight(f), PanZoomController.SCROLL_BEHAVIOR_SMOOTH)
+        if (!bandMode) {
+            hideMenuButtonBriefly()
+            scheduleMenuButtonShow()
         }
+        scrollWebPage(geckoView, session, delta, prefs.rotaryHorizontal)
         return true
     }
 
@@ -377,9 +520,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
             l.addHeader("Erweiterungen")
             actions.forEach { entry ->
                 val name = entry.extension.metaData.name ?: "Erweiterung"
-                val badge = entry.action.badgeText?.takeIf { it.isNotBlank() }
                 val title = entry.action.title?.takeIf { it.isNotBlank() } ?: name
-                l.addChip("🧩  $title", if (badge != null) "$name · $badge" else name) {
+                l.addChip("🧩  $title", name) {
                     hideMenu()
                     entry.action.click()
                 }
@@ -387,6 +529,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         }
 
         l.addHeader("Ansicht")
+        val insetLabel = Ui.INSET_LABELS.getOrElse(prefs.roundInset) { Ui.INSET_LABELS.last() }
+        l.addChip("◯  Rand: $insetLabel", "Wie viel der Seite im runden Display sichtbar ist") { chooseInset() }
         l.addToggle("Desktop-Ansicht", "Ganze Seite, frei scrollen & zoomen", MainTab.isDesktopMode) { on ->
             hideMenu()
             MainTab.setDesktopMode(on)
@@ -411,6 +555,19 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         l.addChip("✕  Browser schließen", "Seite schließen, Akku sparen") { exitBrowser() }
     }
 
+    private fun chooseInset() {
+        Ui.dialog(this)
+            .setTitle("Rand für runde Anzeige")
+            .setSingleChoiceItems(Ui.INSET_LABELS.toTypedArray(), prefs.roundInset) { d, which ->
+                prefs.roundInset = which
+                d.dismiss()
+                applyLayoutMode()
+                hideMenu()
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
     private fun openUrlInput() {
         val initial = if (UrlUtils.isWebUrl(MainTab.url)) MainTab.url else ""
         inputLauncher.launch(Intent(this, UrlInputActivity::class.java).putExtra(UrlInputActivity.EXTRA_INITIAL, initial))
@@ -428,12 +585,51 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         finishAndRemoveTask()
     }
 
+    /** Wird bei jedem Ladefortschritt aufgerufen → nur ändern, was sich wirklich geändert hat. */
     private fun updateChrome() {
-        if (!::progressBar.isInitialized) return
+        if (!::overlayProgress.isInitialized) return
         val full = MainTab.fullScreen
-        progressBar.visibility = if (MainTab.loading && !full && !menuVisible) View.VISIBLE else View.GONE
-        progressBar.progress = MainTab.progress
-        menuButton.visibility = if (full || menuVisible) View.GONE else View.VISIBLE
+        val menu = menuVisible
+        val loading = MainTab.loading
+        if (bandMode && !full) {
+            overlayProgress.visibility = View.GONE
+            overlayMenuButton.visibility = View.GONE
+            topBand.visibility = View.VISIBLE
+            bottomBand.visibility = View.VISIBLE
+            bandProgress.visibility = if (loading) View.VISIBLE else View.INVISIBLE
+            if (loading) bandProgress.progress = MainTab.progress
+            val host = hostText()
+            if (host != shownHostText) {
+                shownHostText = host
+                hostLabel.text = host
+            }
+            if (loading != shownLoading) {
+                shownLoading = loading
+                bandReload.text = if (loading) "✕" else "⟳"
+                bandReload.contentDescription = if (loading) "Stopp" else "Neu laden"
+            }
+            val back = MainTab.canGoBack
+            if (bandBack.isEnabled != back) {
+                bandBack.isEnabled = back
+                bandBack.alpha = if (back) 1f else 0.35f
+            }
+        } else {
+            topBand.visibility = View.GONE
+            bottomBand.visibility = View.GONE
+            overlayProgress.visibility = if (loading && !full && !menu) View.VISIBLE else View.GONE
+            if (loading) overlayProgress.progress = MainTab.progress
+            overlayMenuButton.visibility = if (full || menu) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun hostText(): String {
+        val url = MainTab.url
+        val private = if (MainTab.isPrivate) " · privat" else ""
+        return when {
+            UrlUtils.isWebUrl(url) -> (if (MainTab.secure) "🔒 " else "⚠ ") + UrlUtils.host(url) + private
+            UrlUtils.scheme(url) == "moz-extension" -> "🧩 Erweiterung$private"
+            else -> "WearInternet$private"
+        }
     }
 
     // ---------------- MainTab.Listener ----------------
@@ -449,17 +645,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-        updateChrome()
-    }
-
-    override fun onScrolled() {
-        if (menuVisible) return
-        if (!buttonHidden) {
-            buttonHidden = true
-            menuButton.animate().alpha(0f).setDuration(120).start()
-        }
-        handler.removeCallbacks(showButtonRunnable)
-        handler.postDelayed(showButtonRunnable, 1200)
+        // Vollbild-Videos nutzen den ganzen Bildschirm, danach gilt wieder der eingestellte Rand.
+        applyLayoutMode()
     }
 
     override fun onContextMenu(element: GeckoSession.ContentDelegate.ContextElement) {
@@ -484,7 +671,10 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
     override fun onSessionReplaced() {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             attachSession()
-            MainTab.session?.setActive(true)
+            MainTab.session?.let {
+                it.setActive(true)
+                it.setPriorityHint(GeckoSession.PRIORITY_HIGH)
+            }
         }
         updateChrome()
     }

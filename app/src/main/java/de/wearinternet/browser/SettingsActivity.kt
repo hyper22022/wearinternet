@@ -91,12 +91,17 @@ class SettingsActivity : BaseActivity() {
         list.addChip("Seitenbreite", (widths.firstOrNull { it.first == prefs.pageWidth }?.second ?: "Uhr") + " · Neustart") {
             choose("Seitenbreite", widths, prefs.pageWidth) { prefs.pageWidth = it; needsRestart() }
         }
-        val insets = listOf(0 to "Aus", 1 to "Schmal", 2 to "Mittel", 3 to "Breit")
+        val insets = Ui.INSET_LABELS.mapIndexed { i, label -> i to label }
         list.addChip(
             "Rand für runde Anzeige",
-            (insets.firstOrNull { it.first == prefs.roundInset }?.second ?: "Mittel") + " · Seite wird links/rechts nicht abgeschnitten",
+            Ui.INSET_LABELS.getOrElse(prefs.roundInset) { Ui.INSET_LABELS.last() } +
+                if (prefs.roundInset == Ui.INSET_FULLY_VISIBLE) " · nichts wird abgeschnitten" else "",
         ) {
-            choose("Rand für runde Anzeige", insets, prefs.roundInset) { prefs.roundInset = it }
+            choose("Rand für runde Anzeige", insets, prefs.roundInset) {
+                prefs.roundInset = it
+                // Eine feste Seitenbreite wird beim Start aus der sichtbaren Breite berechnet.
+                if (prefs.pageWidth > 0) needsRestart()
+            }
         }
         list.addToggle("Web-Schriftarten laden", "Aus = schneller, weniger Daten", prefs.webFonts) {
             prefs.webFonts = it; live()
@@ -109,6 +114,12 @@ class SettingsActivity : BaseActivity() {
             choose("Lünetten-Tempo", speeds, prefs.rotarySpeed) { prefs.rotarySpeed = it }
         }
         list.addToggle("Lünette scrollt waagerecht", null, prefs.rotaryHorizontal) { prefs.rotaryHorizontal = it }
+        list.addToggle("Lünette: Kompatibilitätsmodus", "Nur einschalten, falls die Lünette die Seite nicht scrollt", prefs.rotaryCompat) {
+            prefs.rotaryCompat = it
+        }
+        list.addToggle("Doppeltipp-Zoom", "Aus = Links auf Desktop-Seiten reagieren ~0,3 s schneller", prefs.doubleTapZoom) {
+            prefs.doubleTapZoom = it; live()
+        }
 
         // --- Datenschutz & Sicherheit
         list.addHeader("Datenschutz & Sicherheit")
