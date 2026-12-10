@@ -108,7 +108,7 @@ Repository-Secrets gelten nur für ihr eigenes Repo – sie müssen in `wearinte
    - **Nie während du browst**: Ist die App offen, wird das Update erst eingespielt, wenn du sie verlässt. Die Seite bleibt erhalten; beim nächsten Öffnen erscheint „WearInternet ist jetzt auf Version …“.
    - Lässt Android das stille Update nicht zu, liegt die geprüfte APK bereit und das Menü zeigt **„Update auf …“** (Installation mit Bestätigung). Klappt auch der Installationsdialog auf der Uhr nicht: APK per ADB installieren.
    - Einstellungen → Updates: „Nach Updates suchen“, „Automatisch installieren“ (beides an).
-5. **Alternative mit echten Auto-Updates:** Google Play, interner Testkanal (einmalig 25 $). Dafür die Datei `WearInternet-…-play.aab` aus dem Release hochladen (Variante `play`, ohne eigenen Updater).
+5. **Alternative über Google Play:** interner Testkanal (einmalig 25 $). Dafür die Datei `WearInternet-…-play.aab` aus dem Release hochladen (Variante `play`, ohne eigenen Updater).
 
 ## Sicherheit
 
