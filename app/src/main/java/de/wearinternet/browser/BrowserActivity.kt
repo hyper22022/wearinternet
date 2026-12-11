@@ -576,6 +576,9 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         }
         l.addChip("📑  Lesezeichen") { openList(EntryListActivity.MODE_BOOKMARKS) }
         l.addChip("🕘  Verlauf") { openList(EntryListActivity.MODE_HISTORY) }
+        l.addChip("📥  Downloads", if (Downloads.running.isNotEmpty()) "Lädt gerade …" else null) {
+            startActivity(Intent(this, DownloadsActivity::class.java))
+        }
 
         val actions = Extensions.actions()
         if (actions.isNotEmpty()) {

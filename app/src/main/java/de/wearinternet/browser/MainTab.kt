@@ -121,6 +121,7 @@ object MainTab {
         s.setContentDelegate(content)
         s.setPromptDelegate(Prompts)
         s.setPermissionDelegate(DenyPermissions)
+        KeyboardGate.install(appContext, s)
         s.open(runtime)
         session = s
         runtime.webExtensionController.setTabActive(s, true)

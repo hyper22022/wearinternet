@@ -62,6 +62,8 @@ class Prefs(context: Context) {
     var rotaryCompat: Boolean get() = bool("rotary_compat", false); set(v) = setBool("rotary_compat", v)
     /** Seite am Rand mit dem Finger weiter schieben, damit abgeschnittene Ecken sichtbar werden. */
     var edgePan: Boolean get() = bool("edge_pan", true); set(v) = setBool("edge_pan", v)
+    /** Erster Tipp in ein Eingabefeld wählt es nur aus (z. B. für Bitwarden), der zweite öffnet die Tastatur. */
+    var keyboardOnSecondTap: Boolean get() = bool("kb_second_tap", true); set(v) = setBool("kb_second_tap", v)
 
     // Datenschutz & Sicherheit
     var httpsOnly: Boolean get() = bool("https_only", true); set(v) = setBool("https_only", v)

@@ -27,8 +27,6 @@ import org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptInstanceDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.RepostConfirmPrompt
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.TextPrompt
-import org.mozilla.geckoview.WebResponse
-import java.io.IOException
 
 /**
  * Sicherheitsregeln für Seitenaufrufe (gilt für den Haupt-Tab und Erweiterungsseiten).
@@ -79,22 +77,6 @@ object DenyPermissions : GeckoSession.PermissionDelegate {
         callback: GeckoSession.PermissionDelegate.MediaCallback,
     ) {
         callback.reject()
-    }
-}
-
-/** Downloads: auf der Uhr nicht sinnvoll – außer Firefox-Erweiterungen (.xpi). */
-object Downloads {
-    fun handle(context: Context, response: WebResponse) {
-        val type = response.headers["Content-Type"] ?: response.headers["content-type"]
-        try {
-            response.body?.close()
-        } catch (_: IOException) {
-        }
-        if (UrlUtils.isXpi(response.uri) || type?.startsWith("application/x-xpinstall") == true) {
-            Extensions.installFromUrl(response.uri, userInitiated = true)
-            return
-        }
-        Ui.toast(context, "Downloads werden auf der Uhr nicht unterstützt")
     }
 }
 

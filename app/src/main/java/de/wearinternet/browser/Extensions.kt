@@ -251,6 +251,7 @@ object Extensions {
                 .viewportMode(if (wide) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)
                 .build()
         )
+        KeyboardGate.install(app, session)
         session.open(rt)
         installed.values.forEach { other ->
             session.webExtensionController.setTabDelegate(other, object : WebExtension.SessionTabDelegate {

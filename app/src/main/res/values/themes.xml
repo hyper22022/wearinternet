@@ -12,4 +12,11 @@
     <style name="Theme.WearInternet.NoSwipe">
         <item name="android:windowSwipeToDismiss">false</item>
     </style>
+
+    <!-- Erweiterungsfenster (z. B. Bitwarden): "durchscheinend", damit Android die Webseite darunter
+         nicht anhält. Nur so kann die Erweiterung die Felder der Seite erkennen und ausfüllen.
+         Sichtbar ist trotzdem nur das Erweiterungsfenster (schwarzer Hintergrund). -->
+    <style name="Theme.WearInternet.Overlay" parent="Theme.WearInternet.NoSwipe">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
 </resources>

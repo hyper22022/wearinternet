@@ -113,7 +113,14 @@ class ExtensionsActivity : BaseActivity() {
         val meta = ext.metaData
         val builtIn = ext.id == Extensions.UBLOCK_ID
         val actions = ArrayList<Pair<String, () -> Unit>>()
-        if (meta.enabled) Extensions.actionFor(ext.id)?.let { action -> actions.add("Öffnen" to { action.click() }) }
+        if (meta.enabled) Extensions.actionFor(ext.id)?.let { action ->
+            // Liste schließen, damit das Fenster direkt über der Webseite liegt (sonst kann z. B.
+            // Bitwarden die Felder der angehaltenen Seite nicht ausfüllen).
+            actions.add("Öffnen" to {
+                finish()
+                action.click()
+            })
+        }
         if (!meta.optionsPageUrl.isNullOrEmpty()) actions.add("Einstellungen öffnen" to { Extensions.openOptions(ext) })
         actions.add((if (meta.enabled) "Deaktivieren" else "Aktivieren") to { Extensions.setEnabled(ext, !meta.enabled) })
         actions.add(

@@ -121,6 +121,9 @@ class SettingsActivity : BaseActivity() {
         list.addToggle("Lünette: Kompatibilitätsmodus", "Nur einschalten, falls die Lünette die Seite nicht scrollt", prefs.rotaryCompat) {
             prefs.rotaryCompat = it
         }
+        list.addToggle("Tastatur erst beim 2. Tipp", "1. Tipp wählt das Feld (Bitwarden-Auswahl bleibt sichtbar), 2. Tipp öffnet die Tastatur", prefs.keyboardOnSecondTap) {
+            prefs.keyboardOnSecondTap = it
+        }
         list.addToggle("Über den Rand schieben", "Am Seitenrand weiterwischen zeigt abgeschnittene Ecken (nicht bei „Ganz sichtbar“)", prefs.edgePan) {
             prefs.edgePan = it
         }

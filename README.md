@@ -14,6 +14,8 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 | Erweiterungen | **uBlock Origin fest eingebaut**; weitere von Mozilla signierte Erweiterungen von addons.mozilla.org (Seite öffnen und „Zu Firefox hinzufügen“ tippen, oder Kurzname eingeben). Popups, Optionsseiten und Erweiterungs-Tabs werden angezeigt; Popups mit fester Breite (z. B. Bitwarden) starten in 400 px Breite und werden verkleinert statt abgeschnitten; mit **−/+** lässt sich die Größe pro Erweiterung anpassen. Updates 1× täglich |
 | Links aus anderen Apps | App ist als Browser registriert (`http`/`https`), z. B. für **LinkDash**; auch als Standardbrowser wählbar |
 | Suche | DuckDuckGo Lite (Standard, sehr schnell), DuckDuckGo, Startpage, Brave, Ecosia, Qwant, Google, Bing; Eingabe per Tastatur oder Sprache |
+| Downloads | Nach Rückfrage in den Android-Ordner **„Download“**; Menü → Downloads zeigt die letzten (öffnen, aus der Liste nehmen, löschen) |
+| Eingabe | Option **„Tastatur erst beim 2. Tipp“** (Standard an): Der erste Tipp wählt das Feld – Auswahllisten von Erweiterungen wie Bitwarden bleiben sichtbar –, der zweite öffnet die Tastatur |
 | Tabs | **Tabverwaltung** (Menü → Tabs): wechseln, schließen, neu. Links aus anderen Apps und „neues Fenster“-Links öffnen einen neuen Tab; „Zurück“ auf dessen erster Seite schließt ihn wieder. Nur der sichtbare Tab ist geladen – die anderen kosten weder Akku noch Speicher |
 | Lesezeichen & Verlauf | Lokal, Verlauf abschaltbar, privater Modus |
 | Akku | Seite pausiert sofort, wenn die App nicht sichtbar oder das Display aus ist (keine Timer, kein Rendern, Medien angehalten); nach einstellbarer Zeit (Standard 5 min) wird sie ganz geschlossen und beim Öffnen wiederhergestellt. Kein Hintergrunddienst, kein Always-on |
@@ -28,7 +30,7 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 - **Untere Taste**: Zurück in der Seite → bei der ersten Seite zurück zum Zifferblatt (Seite bleibt erhalten).
 - **Lünette**: scrollt die Seite; im Menü „Lünette waagerecht“ für breite Seiten.
 - **Lange auf einen Link tippen**: Öffnen, als Lesezeichen speichern, Adresse anzeigen.
-- **Erweiterungen** (z. B. uBlock Origin, Bitwarden): erscheinen im Menü unter „Erweiterungen“; Tippen öffnet ihr Popup (alternativ *Menü → Erweiterungen → Name → Öffnen*). Unten im Popup: **−** = kleiner (mehr Platz), **✕** = schließen, **+** = größer (wird pro Erweiterung gemerkt).
+- **Erweiterungen** (z. B. uBlock Origin, Bitwarden): Das Erweiterungsfenster liegt über der Webseite, ohne sie anzuhalten – so kann z. B. Bitwarden die Felder erkennen und ausfüllen. Sie erscheinen im Menü unter „Erweiterungen“; Tippen öffnet ihr Popup (alternativ *Menü → Erweiterungen → Name → Öffnen*). Unten im Popup: **−** = kleiner (mehr Platz), **✕** = schließen, **+** = größer (wird pro Erweiterung gemerkt).
 
 ## Performance
 
@@ -118,7 +120,7 @@ Repository-Secrets gelten nur für ihr eigenes Repo – sie müssen in `wearinte
 - Strenger Tracking-Schutz, vollständiger Cookie-Schutz (Cookies pro Website isoliert), Fingerprinting-Schutz, Entfernen von Tracking-Parametern, Global Privacy Control.
 - **Nur-HTTPS-Modus** (Standard an); unverschlüsselte Seiten nur nach ausdrücklicher Bestätigung auf der Fehlerseite. Ungültige Zertifikate und Phishing-/Malware-Seiten werden ohne Ausnahme blockiert.
 - Webseiten erhalten **keine** Kamera-, Mikrofon-, Standort-, Benachrichtigungs- oder Autoplay-Rechte; die App fordert diese Android-Berechtigungen gar nicht erst an.
-- Nur `http`/`https` von außen; externe App-Links (`intent:`, `tel:`, `market:` …), Dateien und interne Ressourcen werden blockiert. Downloads sind deaktiviert (außer Firefox-Erweiterungen).
+- Nur `http`/`https` von außen; externe App-Links (`intent:`, `tel:`, `market:` …), Dateien und interne Ressourcen werden blockiert. Downloads nur nach Rückfrage, gespeichert im Android-Ordner „Download“ (über MediaStore, ohne Speicher-Berechtigung); Firefox-Erweiterungen (.xpi) laufen über den abgesicherten Installationsablauf.
 - Erweiterungen laufen in einem eigenen Prozess, nur Mozilla-signierte werden installiert, Berechtigungen werden vorher angezeigt, keine Datenweitergabe an Entwickler.
 - Keine nutzerinstallierten CA-Zertifikate, kein `about:config`, kein Remote-Debugging, keine Passwortspeicherung, kein Android-Autofill auf Webseiten, keine externe Gecko-Konfigurationsdatei.
 - Optional (Einstellungen → Experimentell): **Website-Isolierung** (Fission, jede Website in eigenem Prozess) und **isolierte Inhaltsprozesse** (Android-Sandbox). Beides ist bei Mozilla für Android noch experimentell und kostet Speicher – deshalb standardmäßig aus.
@@ -139,7 +141,10 @@ app/src/main/java/de/wearinternet/browser/
   BrowserActivity.kt        Vollbild-Browser, Menü, Lünette, Swipe-Lock, Akku-Pause, Links von außen
   MainTab.kt                der Browser-Tab (GeckoSession), Sitzung sichern/wiederherstellen, Absturz-Erholung
   Gecko.kt                  GeckoRuntime + Sicherheits-/Darstellungs-Einstellungen
-  Delegates.kt              Navigations-Regeln, Berechtigungen, Downloads, Webseiten-Dialoge
+  Delegates.kt              Navigations-Regeln, Berechtigungen, Webseiten-Dialoge
+  Downloads.kt              Downloads → Android-Ordner „Download“ (+ DownloadsActivity: Liste)
+  KeyboardGate.kt           Option „Tastatur erst beim 2. Tipp“
+  TabsActivity.kt           Tabverwaltung
   Extensions.kt             WebExtensions inkl. uBlock Origin, Popups, Berechtigungsabfragen, Updates
   ExtensionPageActivity.kt  Anzeige von Erweiterungs-Popups/-Seiten
   ExtensionsActivity.kt     Erweiterungen verwalten

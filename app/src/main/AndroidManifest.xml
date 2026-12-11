@@ -75,6 +75,9 @@
             android:name=".TabsActivity"
             android:exported="false" />
         <activity
+            android:name=".DownloadsActivity"
+            android:exported="false" />
+        <activity
             android:name=".EntryListActivity"
             android:exported="false" />
         <activity
@@ -87,7 +90,7 @@
             android:name=".ExtensionPageActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density|fontScale|layoutDirection|locale"
             android:exported="false"
-            android:theme="@style/Theme.WearInternet.NoSwipe"
+            android:theme="@style/Theme.WearInternet.Overlay"
             android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
