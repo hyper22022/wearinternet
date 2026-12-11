@@ -106,9 +106,11 @@ class Prefs(context: Context) {
 
     // Erweiterungen
     var ublockSetupDone: Boolean get() = bool("ubo_setup", false); set(v) = setBool("ubo_setup", v)
-    /** Erweiterungsseite als "ganze Seite" (Desktop-Breite, zoombar) statt an die Uhr angepasst. */
+    /** Frühere Einstellung "Ganze Seite" (nur noch zum Übernehmen). */
     fun extensionPageWide(id: String): Boolean = bool("ext_wide_$id", false)
-    fun setExtensionPageWide(id: String, wide: Boolean) = setBool("ext_wide_$id", wide)
+    /** Gewählte Breite einer Erweiterungsseite in CSS-Pixeln (siehe [ExtensionPageActivity.widthFor]). */
+    fun extensionPageWidth(id: String): Int? = if (sp.contains("ext_width_$id")) sp.getInt("ext_width_$id", 0) else null
+    fun setExtensionPageWidth(id: String, css: Int) = setInt("ext_width_$id", css)
 
     /** Anteil der Bildschirmhöhe pro Lünetten-Raste. */
     fun rotaryFraction(): Double = when (rotarySpeed) {

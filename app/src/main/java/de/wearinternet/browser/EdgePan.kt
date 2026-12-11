@@ -55,8 +55,12 @@ class EdgePanLayout(context: Context) : FrameLayout(context) {
         set(value) {
             if (field == value) return
             field = value
+            // Aus → Gecko gar nicht erst nach Scroll-Richtungen fragen (keine zusätzliche Arbeit pro Tipp).
+            view?.onDownResult = if (value) downCallback else null
             if (!value) reset(animate = false)
         }
+
+    private var downCallback: ((Int, Boolean, Int) -> Unit)? = null
 
     /** Wie weit die Seite höchstens über den Rand geschoben werden kann (Anteil der Breite/Höhe). */
     var maxFraction = 0.2f
@@ -77,13 +81,14 @@ class EdgePanLayout(context: Context) : FrameLayout(context) {
     fun attach(gecko: PanGeckoView) {
         view = gecko
         if (gecko.parent == null) addView(gecko, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        gecko.onDownResult = { gesture, handles, directions ->
+        downCallback = { gesture, handles, directions ->
             if (gesture == gecko.gesture) {
                 contentHandles = handles
                 scrollable = directions
                 resultKnown = true
             }
         }
+        gecko.onDownResult = if (panEnabled) downCallback else null
     }
 
     /** Verschiebung zurücknehmen (z. B. bei einer neuen Seite). */

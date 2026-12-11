@@ -217,7 +217,7 @@ object Extensions {
             val url = createDetails.url
             if (url != null && UrlUtils.isWebUrl(url)) {
                 // Normale Webseiten öffnen im Browser-Tab.
-                MainTab.load(app, url)
+                MainTab.openInNewTab(app, url, fromCurrent = true)
                 MainTab.bringToFront(app)
                 return null
             }
@@ -241,9 +241,8 @@ object Extensions {
     /** Erzeugt eine geöffnete Sitzung für eine Erweiterungsseite und zeigt sie an. */
     private fun openPage(ext: WebExtension, kind: Int, loadUrl: String?): GeckoSession {
         val rt = runtime ?: Gecko.runtime(app)
-        // Viele Popups sind fest für ~380 px Breite gebaut (z. B. Bitwarden) und wären auf der Uhr
-        // abgeschnitten. "Ganze Seite" lädt sie in Desktop-Breite – dann ist alles per Zoom erreichbar.
-        val wide = Prefs(app).extensionPageWide(ext.id)
+        // Breite der Seite (siehe ExtensionPageActivity): nur "Desktop" braucht einen anderen Viewport.
+        val wide = ExtensionPageActivity.widthFor(app, ext.id, kind) == ExtensionPageActivity.DESKTOP
         val session = GeckoSession(
             GeckoSessionSettings.Builder()
                 .usePrivateMode(false)

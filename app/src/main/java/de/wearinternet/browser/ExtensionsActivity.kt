@@ -57,7 +57,7 @@ class ExtensionsActivity : BaseActivity() {
 
         list.addHeader("Hinzufügen")
         list.addChip("🌐  addons.mozilla.org öffnen", "Für Android geeignete Erweiterungen") {
-            MainTab.load(this, "https://addons.mozilla.org/android/")
+            MainTab.openInNewTab(this, "https://addons.mozilla.org/android/", fromCurrent = true)
             MainTab.bringToFront(this)
             finish()
         }

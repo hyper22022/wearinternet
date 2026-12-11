@@ -69,6 +69,8 @@ class UrlInputActivity : BaseActivity() {
         })
         showSuggestions("")
         setContentView(scrollView)
+        // Tastatur sofort öffnen (spart einen Tipp aufs Feld); Vorschläge sieht man nach dem Schließen.
+        field.requestFocus()
     }
 
     override fun rotaryTarget(): View = scroll

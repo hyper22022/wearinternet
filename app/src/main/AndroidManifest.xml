@@ -70,7 +70,10 @@
         <activity
             android:name=".UrlInputActivity"
             android:exported="false"
-            android:windowSoftInputMode="stateHidden" />
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+        <activity
+            android:name=".TabsActivity"
+            android:exported="false" />
         <activity
             android:name=".EntryListActivity"
             android:exported="false" />

@@ -55,7 +55,10 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
 
     // Schwebende Bedienelemente (Rand-Stufen ohne freien Platz oben/unten)
     private lateinit var overlayProgress: ProgressBar
+    private lateinit var overlayBar: LinearLayout
     private lateinit var overlayMenuButton: TextView
+    private lateinit var overlayBack: TextView
+    private lateinit var overlayForward: TextView
 
     // Bedienelemente in den freien Rändern ("Ganz sichtbar")
     private lateinit var topBand: LinearLayout
@@ -87,7 +90,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
 
     private val showButtonRunnable = Runnable {
         buttonHidden = false
-        if (::overlayMenuButton.isInitialized) overlayMenuButton.animate().alpha(BUTTON_ALPHA).setDuration(150).start()
+        if (::overlayBar.isInitialized) overlayBar.animate().alpha(1f).setDuration(150).start()
     }
 
     private val extensionListener: () -> Unit = { if (menuVisible) buildMenu() }
@@ -116,6 +119,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
                 menuVisible && MainTab.hasPage -> hideMenu()
                 MainTab.fullScreen -> MainTab.session?.exitFullScreen()
                 !menuVisible && MainTab.canGoBack -> MainTab.session?.goBack()
+                // Tab wurde aus einem anderen geöffnet (Link in neuem Fenster) → schließen, zurück zum Ursprung.
+                !menuVisible && MainTab.canCloseToParent -> MainTab.activeTab?.let { MainTab.closeTab(this@BrowserActivity, it.id) }
                 else -> moveTaskToBack(true) // zurück zum Zifferblatt, Seite bleibt erhalten
             }
         }
@@ -179,7 +184,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         root.addView(topBand, FrameLayout.LayoutParams(match, 0, Gravity.TOP))
 
         // --- Rand unten: Zurück / Menü / Neu laden
-        bandBack = bandButton("←", "Zurück") { MainTab.session?.goBack() }
+        bandBack = bandButton("←", "Zurück") { goBackOrCloseTab() }
         val bandMenu = bandButton("•••", "Menü") { showMenu() }
         bandReload = bandButton("⟳", "Neu laden") {
             if (MainTab.loading) MainTab.session?.stop() else MainTab.session?.reload()
@@ -204,14 +209,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         root.addView(overlayProgress, FrameLayout.LayoutParams((screenWidth * 0.45f).toInt(), Ui.dp(this, 4f), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = Ui.dp(this@BrowserActivity, if (round) 8f else 2f)
         })
-        overlayMenuButton = TextView(this).apply {
-            text = "•••"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = Ui.pressable(this@BrowserActivity, 0xCC24282C.toInt(), 16f)
-            contentDescription = "Menü (lange drücken: zurück)"
-            alpha = BUTTON_ALPHA
+        overlayMenuButton = overlayButton("•••", "Menü (lange drücken: zurück)", 13f).apply {
             setOnClickListener { showMenu() }
             setOnLongClickListener {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -219,8 +217,33 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
                 true
             }
         }
-        root.addView(overlayMenuButton, FrameLayout.LayoutParams(Ui.dp(this, 44f), Ui.dp(this, 28f), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = Ui.dp(this@BrowserActivity, if (round) 6f else 3f)
+        overlayBack = overlayButton("‹", "Zurück", 17f).apply {
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                goBackOrCloseTab()
+            }
+        }
+        overlayForward = overlayButton("›", "Vor", 17f).apply {
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                MainTab.session?.goForward()
+            }
+        }
+        val small = Ui.dp(this, 26f)
+        val gap = Ui.dp(this, 4f)
+        overlayBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(overlayBack, LinearLayout.LayoutParams(small, small))
+            addView(overlayMenuButton, LinearLayout.LayoutParams(Ui.dp(this@BrowserActivity, 44f), small).apply {
+                marginStart = gap
+                marginEnd = gap
+            })
+            addView(overlayForward, LinearLayout.LayoutParams(small, small))
+        }
+        // Auf runden Displays etwas höher, damit die äußeren Pfeile nicht im Rund verschwinden.
+        root.addView(overlayBar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = Ui.dp(this@BrowserActivity, if (round) 14f else 3f)
         })
 
         // --- Menü
@@ -236,6 +259,26 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         root.addView(menuOverlay, FrameLayout.LayoutParams(match, match))
 
         setContentView(root)
+    }
+
+    private fun overlayButton(glyph: String, description: String, size: Float): TextView =
+        TextView(this).apply {
+            text = glyph
+            textSize = size
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            background = Ui.pressable(this@BrowserActivity, 0xCC24282C.toInt(), 14f)
+            contentDescription = description
+            alpha = BUTTON_ALPHA
+        }
+
+    /** Zurück in der Seite; auf der ersten Seite eines aus einem Link geöffneten Tabs: Tab schließen. */
+    private fun goBackOrCloseTab() {
+        when {
+            MainTab.canGoBack -> MainTab.session?.goBack()
+            MainTab.canCloseToParent -> MainTab.activeTab?.let { MainTab.closeTab(this, it.id) }
+        }
     }
 
     private fun progressBar(): ProgressBar =
@@ -292,6 +335,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         session.setPriorityHint(GeckoSession.PRIORITY_HIGH)
         Gecko.runtime(this).webExtensionController.setTabActive(session, true)
         updateChrome()
+        // Neuer, leerer Tab (z. B. aus der Tab-Liste) → gleich das Menü zum Suchen zeigen.
+        if (!MainTab.hasPage && !MainTab.restored && !menuVisible) showMenu()
     }
 
     override fun onResume() {
@@ -357,6 +402,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
             geckoView.releaseSession()
             geckoView.setSession(s)
             geckoView.coverUntilFirstPaint(Color.BLACK)
+            attachRetries = 0
         } catch (e: IllegalStateException) {
             // Sitzung hängt noch kurz an einer alten Ansicht (Neuaufbau) → wenige Male erneut versuchen.
             if (attachRetries++ < 5) handler.postDelayed({ if (!isDestroyed) attachSession() }, 200)
@@ -380,7 +426,8 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
                     return false
                 }
                 hideMenu()
-                MainTab.load(this, url)
+                // Links aus anderen Apps (z. B. LinkDash) öffnen in einem neuen Tab.
+                MainTab.openInNewTab(this, url, fromCurrent = false)
                 return true
             }
             Intent.ACTION_WEB_SEARCH -> {
@@ -433,7 +480,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         handler.removeCallbacks(showButtonRunnable)
         if (!buttonHidden) {
             buttonHidden = true
-            overlayMenuButton.animate().alpha(0f).setDuration(120).start()
+            overlayBar.animate().alpha(0f).setDuration(120).start()
         }
     }
 
@@ -491,6 +538,10 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         }
 
         l.addChip("🔍  Suchen / Adresse") { openUrlInput() }
+        l.addChip("🗂  Tabs (${MainTab.tabCount})", MainTab.activeTab?.label) {
+            hideMenu()
+            startActivity(Intent(this, TabsActivity::class.java))
+        }
 
         l.addView(
             Ui.row(
@@ -546,6 +597,10 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
             hideMenu()
             prefs.desktopMode = on
             MainTab.setDesktopMode(on)
+        }
+        l.addToggle("Doppeltipp-Zoom", "Aus = Tippen & Tastatur ~0,3 s schneller", prefs.doubleTapZoom) { on ->
+            prefs.doubleTapZoom = on
+            Gecko.applyLiveSettings(this)
         }
         l.addToggle("Lünette waagerecht", "Drehen scrollt seitwärts", prefs.rotaryHorizontal) { on ->
             prefs.rotaryHorizontal = on
@@ -606,7 +661,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
         val loading = MainTab.loading
         if (bandMode && !full) {
             overlayProgress.visibility = View.GONE
-            overlayMenuButton.visibility = View.GONE
+            overlayBar.visibility = View.GONE
             topBand.visibility = View.VISIBLE
             bottomBand.visibility = View.VISIBLE
             bandProgress.visibility = if (loading) View.VISIBLE else View.INVISIBLE
@@ -621,7 +676,7 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
                 bandReload.text = if (loading) "✕" else "⟳"
                 bandReload.contentDescription = if (loading) "Stopp" else "Neu laden"
             }
-            val back = MainTab.canGoBack
+            val back = MainTab.canGoBack || MainTab.canCloseToParent
             if (bandBack.isEnabled != back) {
                 bandBack.isEnabled = back
                 bandBack.alpha = if (back) 1f else 0.35f
@@ -631,8 +686,16 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
             bottomBand.visibility = View.GONE
             overlayProgress.visibility = if (loading && !full && !menu) View.VISIBLE else View.GONE
             if (loading) overlayProgress.progress = MainTab.progress
-            overlayMenuButton.visibility = if (full || menu) View.GONE else View.VISIBLE
+            overlayBar.visibility = if (full || menu) View.GONE else View.VISIBLE
+            setArrow(overlayBack, MainTab.canGoBack || MainTab.canCloseToParent)
+            setArrow(overlayForward, MainTab.canGoForward)
         }
+    }
+
+    private fun setArrow(view: TextView, enabled: Boolean) {
+        if (view.isEnabled == enabled) return
+        view.isEnabled = enabled
+        view.setTextColor(if (enabled) Color.WHITE else 0x40FFFFFF)
     }
 
     private fun hostText(): String {
@@ -693,7 +756,18 @@ class BrowserActivity : BaseActivity(), MainTab.Listener {
                 it.setActive(true)
                 it.setPriorityHint(GeckoSession.PRIORITY_HIGH)
             }
+            if (!MainTab.hasPage && !menuVisible) showMenu() else if (MainTab.hasPage && menuVisible) hideMenu()
         }
         updateChrome()
+    }
+
+    override fun onSessionClosing() {
+        // Ansicht von der Sitzung lösen, bevor sie geschlossen wird (Tab-Wechsel).
+        if (::geckoView.isInitialized && geckoView.session != null) {
+            try {
+                geckoView.releaseSession()
+            } catch (_: Exception) {
+            }
+        }
     }
 }

@@ -259,7 +259,9 @@ class Chip(context: Context) : LinearLayout(context) {
         trailingView?.let { removeView(it) }
         trailingView = view
         if (view != null) {
-            addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            val lp = view.layoutParams as? LinearLayout.LayoutParams
+                ?: LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(view, lp)
         }
         return this
     }

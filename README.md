@@ -11,9 +11,10 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 | Zoom | Zwei-Finger-Zoom und **Doppeltipp-Zoom**, auf **allen Seiten erzwungen** (wie „Zoom auf allen Websites“ in Firefox) |
 | Swipe-Lock | Wischen vom Rand schließt den Browser nicht (kollidiert sonst mit waagerechtem Scrollen). Zurück = untere Taste der Uhr oder Menüknopf lange drücken |
 | Ansicht | **Desktop-Ansicht als Standard** (alle Seiten wie am PC, im Menü oder in den Einstellungen abschaltbar), „Text vergrößern“ für Desktop-Seiten, Schriftgröße, optionale Seitenbreite (320/360/412 px), Rand für die runde Anzeige (Standard „Ganz sichtbar“: die Seite liegt komplett im Kreis, nichts wird abgeschnitten), dunkle Seiten bevorzugt (OLED) |
-| Erweiterungen | **uBlock Origin fest eingebaut**; weitere von Mozilla signierte Erweiterungen von addons.mozilla.org (Seite öffnen und „Zu Firefox hinzufügen“ tippen, oder Kurzname eingeben). Popups, Optionsseiten und Erweiterungs-Tabs werden angezeigt; Popups mit fester Breite (z. B. Bitwarden) lassen sich mit **⤢ „Ganze Seite“** komplett anzeigen und zoomen. Updates 1× täglich |
+| Erweiterungen | **uBlock Origin fest eingebaut**; weitere von Mozilla signierte Erweiterungen von addons.mozilla.org (Seite öffnen und „Zu Firefox hinzufügen“ tippen, oder Kurzname eingeben). Popups, Optionsseiten und Erweiterungs-Tabs werden angezeigt; Popups mit fester Breite (z. B. Bitwarden) starten in 400 px Breite und werden verkleinert statt abgeschnitten; mit **−/+** lässt sich die Größe pro Erweiterung anpassen. Updates 1× täglich |
 | Links aus anderen Apps | App ist als Browser registriert (`http`/`https`), z. B. für **LinkDash**; auch als Standardbrowser wählbar |
 | Suche | DuckDuckGo Lite (Standard, sehr schnell), DuckDuckGo, Startpage, Brave, Ecosia, Qwant, Google, Bing; Eingabe per Tastatur oder Sprache |
+| Tabs | **Tabverwaltung** (Menü → Tabs): wechseln, schließen, neu. Links aus anderen Apps und „neues Fenster“-Links öffnen einen neuen Tab; „Zurück“ auf dessen erster Seite schließt ihn wieder. Nur der sichtbare Tab ist geladen – die anderen kosten weder Akku noch Speicher |
 | Lesezeichen & Verlauf | Lokal, Verlauf abschaltbar, privater Modus |
 | Akku | Seite pausiert sofort, wenn die App nicht sichtbar oder das Display aus ist (keine Timer, kein Rendern, Medien angehalten); nach einstellbarer Zeit (Standard 5 min) wird sie ganz geschlossen und beim Öffnen wiederhergestellt. Kein Hintergrunddienst, kein Always-on |
 | Updates | GitHub Actions baut signierte APKs, Renovate hebt GeckoView automatisch an, die App **aktualisiert sich selbst** aus GitHub-Releases (beim Laden im WLAN, ohne Nachfrage, nie während du browst) |
@@ -21,13 +22,13 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 ### Bedienung auf der Uhr
 
 - **Bei „Ganz sichtbar“** (Standard): oben im freien Rand Adresse (🔒 = verschlüsselt) und Ladebalken, unten **← Zurück · ••• Menü · ⟳ Neu laden**. Nichts liegt über der Seite.
-- **Bei den anderen Rand-Stufen**: schwebender Menüknopf (•••) unten – Tippen = Menü, lange drücken = Zurück; er blendet sich beim Wischen kurz aus.
+- **Bei den anderen Rand-Stufen**: unten schwebend **‹ ••• ›** – Zurück, Menü (lange drücken = Zurück), Vor; blendet sich beim Wischen kurz aus.
 - **Rand umstellen**: Menü → „Rand“ (Vollbild, Schmal, Mittel, Breit, Ganz sichtbar).
 - **Über den Rand schieben** (alle Stufen außer „Ganz sichtbar“): Ist die Seite links, rechts, oben oder unten am Ende, einfach weiterwischen – die ganze Seite wandert mit (bis 20 %), dahinter ist es schwarz. So kommen die vom runden Display abgeschnittenen Ecken in die Mitte. Zurückwischen schiebt sie wieder an ihren Platz; eine neue Seite startet immer unverschoben. Abschaltbar unter *Einstellungen → Bedienung*.
 - **Untere Taste**: Zurück in der Seite → bei der ersten Seite zurück zum Zifferblatt (Seite bleibt erhalten).
 - **Lünette**: scrollt die Seite; im Menü „Lünette waagerecht“ für breite Seiten.
 - **Lange auf einen Link tippen**: Öffnen, als Lesezeichen speichern, Adresse anzeigen.
-- **Erweiterungen** (z. B. uBlock Origin, Bitwarden): erscheinen im Menü unter „Erweiterungen“; Tippen öffnet ihr Popup (alternativ *Menü → Erweiterungen → Name → Öffnen*). Unten im Popup: **⤢** = ganze Seite / an die Uhr angepasst (wird pro Erweiterung gemerkt), **✕** = schließen.
+- **Erweiterungen** (z. B. uBlock Origin, Bitwarden): erscheinen im Menü unter „Erweiterungen“; Tippen öffnet ihr Popup (alternativ *Menü → Erweiterungen → Name → Öffnen*). Unten im Popup: **−** = kleiner (mehr Platz), **✕** = schließen, **+** = größer (wird pro Erweiterung gemerkt).
 
 ## Performance
 
@@ -35,7 +36,9 @@ Vollwertiger Webbrowser für **Wear OS** (Zielgerät: Samsung Galaxy Watch 9) au
 - Lünette scrollt über Geckos APZ (Compositor-Thread) statt über JavaScript der Seite.
 - Keine Meldungen pro Bildschirmbild von Gecko an die App (kein Scroll-/Medien-/Zähler-Delegate), keine Konsolen-Logs.
 - Sichtbarer Tab mit hoher Priorität (Inhaltsprozess wird seltener vom System beendet), im Hintergrund normale Priorität.
-- **Doppeltipp-Zoom** ist an. Auf Desktop-Seiten wartet Gecko dadurch nach jedem Tipp ~0,3 s auf einen zweiten Tipp. Wer Links schneller öffnen will: *Einstellungen → Bedienung → Doppeltipp-Zoom* aus (Zwei-Finger-Zoom bleibt).
+- **Doppeltipp-Zoom** ist an. Auf Desktop-Seiten wartet Gecko dadurch nach jedem Tipp ~0,3 s auf einen zweiten Tipp – auch beim Tippen in ein Eingabefeld, bevor die Tastatur kommt. Wer es schneller will: *Menü → Doppeltipp-Zoom* aus (Zwei-Finger-Zoom bleibt).
+- „Suchen / Adresse“ öffnet die Tastatur sofort.
+- Tabs im Hintergrund sind nicht geladen; beim Wechseln wird der Tab aus seinem gespeicherten Zustand (meist aus dem Cache) wiederhergestellt.
 - Falls die Lünette auf einer Uhr nicht scrollt: *Einstellungen → Bedienung → Lünette: Kompatibilitätsmodus*.
 
 ## Abweichungen vom ursprünglichen Plan
